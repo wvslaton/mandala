@@ -1,0 +1,3085 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mandala</title>
+<style>
+  :root {
+    --bg: #f6f4ef;
+    --panel: #ffffff;
+    --text: #222;
+    --muted: #777;
+    --line: #1d1d1f;
+    --paper: #ffffff;
+    --accent: #2f6f6a;
+    --border: #e4e1da;
+    --brush: #1f4e8c;
+    color-scheme: light;
+  }
+  :root[data-theme="dark"] {
+    --bg: #131417;
+    --panel: #1b1d21;
+    --text: #e9e6df;
+    --muted: #8f8c85;
+    --line: #e9e6df;
+    --paper: #23252a;
+    --accent: #4aa39b;
+    --border: #2e3036;
+    color-scheme: dark;
+  }
+  h1 { display: flex; justify-content: space-between; align-items: center; }
+  #theme {
+    border: 1px solid var(--border); background: transparent; color: var(--muted); border-radius: 6px;
+    font: inherit; font-size: 12px; padding: 3px 8px; cursor: pointer;
+  }
+  #theme:hover { color: var(--text); }
+  button:focus-visible, select:focus-visible, input:focus-visible, label.custom:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+  svg#art { user-select: none; -webkit-user-select: none; touch-action: none; }
+  body, aside, select, .btn { transition: background-color 0.15s, color 0.15s, border-color 0.15s; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    display: flex;
+    font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+  }
+  aside {
+    width: 240px;
+    flex: none;
+    padding: 20px 18px;
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    overflow-y: auto;
+  }
+  h1 { font-size: 15px; font-weight: 600; margin: 0; letter-spacing: 0.02em; }
+  label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  .row { display: flex; justify-content: space-between; align-items: baseline; }
+  .row output { font-variant-numeric: tabular-nums; font-size: 12px; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  .seg { display: flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+  .seg button {
+    flex: 1; border: 0; background: transparent; color: var(--text);
+    padding: 6px 0; cursor: pointer; font: inherit; font-size: 12px;
+  }
+  .seg button + button { border-left: 1px solid var(--border); }
+  .seg button.on { background: var(--accent); color: #fff; }
+  select {
+    width: 100%; padding: 7px 8px; border: 1px solid var(--border); border-radius: 6px;
+    background: var(--panel); color: var(--text); font: inherit; cursor: pointer;
+  }
+  .btn {
+    width: 100%; padding: 8px; border: 1px solid var(--border); border-radius: 6px;
+    background: transparent; color: var(--text); font: inherit; cursor: pointer;
+  }
+  .btn:hover { border-color: var(--accent); }
+  .hint { font-size: 12px; color: var(--muted); margin-top: auto; }
+  main { flex: 1; display: flex; align-items: center; justify-content: center; padding: 24px; min-width: 0; }
+  svg#art { width: min(100%, calc(100vh - 48px)); height: auto; aspect-ratio: 1; display: block; }
+  #faces path { fill: var(--paper); stroke: none; fill-rule: evenodd; }
+  #lines { fill: none; stroke: var(--line); stroke-linejoin: round; stroke-linecap: round; pointer-events: none; }
+  hr { border: 0; border-top: 1px solid var(--border); margin: 0; width: 100%; }
+  .current { width: 18px; height: 18px; border-radius: 4px; border: 1px solid var(--border); }
+  .palette { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
+  .palette.recent { margin-top: 6px; }
+  .palette.metals, .palette.scheme { margin-top: 6px; }
+  .palette.scheme:empty { display: none; }
+  .seg.small { margin-bottom: 8px; }
+  .seg.small button { padding: 4px 0; }
+  #mirrorWrap.off { opacity: 0.45; cursor: default; }
+  .row.sub { margin-top: 8px; }
+  .mixbox { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+  .mixrow { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+  .mixrow span { width: 44px; }
+  .mixrow select { flex: 1; min-width: 0; padding: 5px 6px; }
+  .actions select { flex: 1; min-width: 0; width: auto; }
+  .actions > .btn { min-width: 0; }
+  dialog#gallery {
+    width: min(920px, 92vw); max-height: 86vh; padding: 16px; border: 1px solid var(--border); border-radius: 10px;
+    background: var(--panel); color: var(--text);
+  }
+  dialog#gallery::backdrop { background: rgba(0, 0, 0, 0.45); }
+  .gal-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+  .gal-head strong { font-size: 15px; }
+  .gal-note { flex: 1; font-size: 12px; color: var(--muted); }
+  .gal-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+  .gal-empty { color: var(--muted); font-size: 13px; padding: 24px 0; }
+  .card { border: 1px solid var(--border); border-radius: 8px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+  .card.cur { border-color: var(--accent); }
+  .card img { width: 100%; aspect-ratio: 1; border-radius: 4px; background: #fff; cursor: pointer; display: block; }
+  .card input { font: inherit; font-size: 13px; color: var(--text); background: transparent; border: 1px solid transparent; border-radius: 4px; padding: 2px 4px; }
+  .card input:hover, .card input:focus { border-color: var(--border); }
+  .card .meta { font-size: 11px; color: var(--muted); padding: 0 4px; }
+  .card .actions .btn { padding: 5px; font-size: 12px; }
+  .card .del.sure { border-color: #c4384a; color: #c4384a; }
+  .palette.recent:empty { display: none; }
+  .palette button {
+    aspect-ratio: 1; width: 100%; border: 0; border-radius: 4px; padding: 0; cursor: pointer;
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12);
+  }
+  .palette button.on { outline: 2px solid var(--text); outline-offset: 1px; }
+  .custom-row { display: flex; gap: 6px; margin-top: 8px; }
+  .custom {
+    flex: 1; display: flex; align-items: center; gap: 8px; margin: 0; padding: 5px 8px;
+    border: 1px solid var(--border); border-radius: 6px; cursor: pointer; color: var(--text); font-size: 13px;
+  }
+  .custom input { width: 20px; height: 20px; border: 0; padding: 0; background: none; cursor: pointer; }
+  .eraser {
+    width: 34px; border: 1px solid var(--border); border-radius: 6px; cursor: pointer;
+    background: linear-gradient(135deg, transparent 46%, #c4384a 46%, #c4384a 54%, transparent 54%), var(--paper);
+  }
+  .eraser.on { outline: 2px solid var(--text); outline-offset: 1px; }
+  .switch { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--text); font-size: 13px; cursor: pointer; }
+  .switch input { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
+  .actions { display: flex; gap: 6px; }
+  .btn:disabled { opacity: 0.4; cursor: default; border-color: var(--border); }
+  .btn.subtle { color: var(--muted); }
+  #info { margin-top: 6px; opacity: 0.7; }
+  .saved { font-size: 12px; color: var(--muted); margin-top: 6px; min-height: 1em; }
+  aside { gap: 14px; }
+  #faces path { cursor: pointer; }
+  #faces path.hl { fill: var(--brush) !important; opacity: 0.55; }
+  main { position: relative; }
+  .zoombar {
+    position: absolute; right: 16px; bottom: 16px; display: flex; align-items: center;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 8px; overflow: hidden;
+    opacity: 0.85; transition: opacity 0.15s;
+  }
+  .zoombar:hover { opacity: 1; }
+  .zoombar button {
+    border: 0; background: transparent; color: var(--text); font: inherit; font-size: 13px;
+    min-width: 32px; height: 30px; padding: 0 8px; cursor: pointer;
+  }
+  .zoombar button:hover { color: var(--accent); }
+  .zoombar button + button { border-left: 1px solid var(--border); }
+  #zoomLevel { min-width: 52px; font-variant-numeric: tabular-nums; color: var(--muted); }
+  svg#art.panning, svg#art.pan-ready { cursor: grab; }
+  svg#art.panning { cursor: grabbing; }
+  /* the drawing area fills all of main; the viewBox keeps the design fitted at 100% */
+  main { padding: 0; overflow: hidden; }
+  svg#art { position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto; }
+  /* narrow screens: drawing on top, controls below (kept last so it wins over the rules above) */
+  @media (max-width: 720px) {
+    html, body { height: auto; }
+    body { flex-direction: column-reverse; min-height: 100%; }
+    aside { width: 100%; border-right: 0; border-top: 1px solid var(--border); }
+    main { flex: none; width: 100%; aspect-ratio: 1; }
+  }
+</style>
+</head>
+<body>
+<aside>
+  <h1>Mandala <button id="theme" title="Switch between automatic, light and dark">Auto</button></h1>
+
+  <div>
+    <label>Style</label>
+    <select id="style">
+      <option value="geometric">Islamic geometric</option>
+      <option value="mixed">Islamic mixed</option>
+      <option value="floral">Floral</option>
+      <option value="amish">Amish</option>
+      <option value="celtic">Celtic knotwork</option>
+      <option value="deco">Art Deco</option>
+      <option value="rose">Gothic rose window</option>
+      <option value="kamon">Japanese kamon and sashiko</option>
+      <option value="southwest">Southwest</option>
+      <option value="yantra">Yantra and kolam</option>
+      <option value="mix">Mix and match</option>
+    </select>
+    <div id="mixBox" class="mixbox" hidden>
+      <div class="mixrow"><span>Center</span><select data-k="0" aria-label="Center style"></select></div>
+      <div class="mixrow"><span>Middle</span><select data-k="1" aria-label="Middle ring style"></select></div>
+      <div class="mixrow"><span>Outer</span><select data-k="2" aria-label="Outer ring style"></select></div>
+    </div>
+  </div>
+
+  <div>
+    <label>Symmetry</label>
+    <div class="seg" id="folds">
+      <button data-n="6">6</button>
+      <button data-n="8">8</button>
+      <button data-n="10">10</button>
+      <button data-n="12">12</button>
+      <button data-n="16">16</button>
+    </div>
+  </div>
+
+  <div>
+    <div class="row"><label for="complexity">Complexity</label><output id="cval"></output></div>
+    <input type="range" id="complexity" min="1" max="10" step="1">
+  </div>
+
+  <button class="btn" id="newPattern">New pattern</button>
+
+  <hr>
+
+  <div>
+    <div class="row"><label>Color</label><span class="current" id="current"></span></div>
+    <div class="seg small" id="finish" title="Shaded gives each shape a soft gradient">
+      <button data-finish="flat">Flat</button>
+      <button data-finish="shaded">Shaded</button>
+    </div>
+    <div class="palette" id="palette"></div>
+    <div class="palette metals" id="metals" title="Metallic finishes"></div>
+    <div class="palette recent" id="recent"></div>
+    <div class="custom-row">
+      <label class="custom" title="Pick any color">
+        <input type="color" id="custom" value="#1f4e8c">
+        <span>Custom color</span>
+      </label>
+      <button class="eraser" id="eraser" title="Eraser: clear a shape"></button>
+    </div>
+  </div>
+
+  <div>
+    <label>Color scheme</label>
+    <div class="actions">
+      <select id="scheme" aria-label="Color scheme"></select>
+      <button class="btn" id="autoColor" style="width: auto; flex: none; padding: 8px 10px" title="Color the whole design from this scheme (A). Press again for another arrangement.">Auto-color</button>
+    </div>
+    <div class="palette scheme" id="schemeColors"></div>
+  </div>
+
+  <label class="switch">
+    <input type="checkbox" id="sym" checked>
+    <span>Symmetric fill</span>
+  </label>
+  <label class="switch" id="mirrorWrap">
+    <input type="checkbox" id="mirror">
+    <span>Mirror fill</span>
+  </label>
+
+  <div class="actions">
+    <button class="btn" id="undo" title="Undo (Ctrl+Z)">Undo</button>
+    <button class="btn" id="redo" title="Redo (Ctrl+Shift+Z)">Redo</button>
+  </div>
+  <button class="btn subtle" id="clear">Clear colors</button>
+
+  <hr>
+
+  <div>
+    <label>Export</label>
+    <div class="seg" id="exportKind">
+      <button data-kind="colored">Colored</button>
+      <button data-kind="line">Line art</button>
+    </div>
+    <div class="row sub"><label>Lines</label></div>
+    <div class="seg" id="lineWeight" title="Line thickness on screen, in exports and in print">
+      <button data-w="thin">Thin</button>
+      <button data-w="normal">Normal</button>
+      <button data-w="bold">Bold</button>
+    </div>
+    <div class="actions" style="margin-top: 8px">
+      <button class="btn" id="exPng" title="High-resolution image, 3000 px">PNG</button>
+      <button class="btn" id="exSvg" title="Vector file, sharp at any size">SVG</button>
+      <button class="btn" id="exPrint" title="Print on one page, centered with a margin (or choose Save as PDF in the print window)">Print</button>
+    </div>
+    <div class="seg small" id="paper" style="margin-top: 8px" title="Paper size for printing">
+      <button data-paper="letter">Letter</button>
+      <button data-paper="a4">A4</button>
+    </div>
+  </div>
+
+  <div>
+    <label>Your work</label>
+    <div class="actions" style="margin-bottom: 6px">
+      <button class="btn" id="galSave" title="Keep this mandala in your gallery in this browser">Save to gallery</button>
+      <button class="btn" id="galOpen" title="See your saved mandalas">Gallery</button>
+    </div>
+    <div class="actions">
+      <button class="btn" id="saveFile" title="Download your mandala as a file you can open later">Save file</button>
+      <button class="btn" id="openFile" title="Open a saved mandala file">Open file</button>
+    </div>
+    <input type="file" id="fileIn" accept=".json,application/json" hidden>
+    <div class="saved" id="saved"></div>
+  </div>
+
+  <div class="hint">
+    Click a shape to fill it, or drag across several. Shift-click fills every matching shape in that ring. Alt-click picks up a color. Scroll or pinch to zoom; hold Space and drag, middle-drag, or use two fingers to move around. Changing the pattern can be undone. Your work is saved in this browser automatically.
+    <div id="info"></div>
+  </div>
+</aside>
+
+<main>
+  <svg id="art" viewBox="-520 -520 1040 1040" xmlns="http://www.w3.org/2000/svg">
+    <defs id="defs"></defs>
+    <g id="faces"></g>
+    <path id="lines"></path>
+  </svg>
+  <div class="zoombar" role="group" aria-label="Zoom">
+    <button id="zoomOut" title="Zoom out (-)" aria-label="Zoom out">&minus;</button>
+    <button id="zoomLevel" title="Fit to window (0)">100%</button>
+    <button id="zoomIn" title="Zoom in (+)" aria-label="Zoom in">+</button>
+  </div>
+</main>
+
+<dialog id="gallery" aria-label="Gallery">
+  <div class="gal-head">
+    <strong>Gallery</strong>
+    <span class="gal-note" id="galNote"></span>
+    <button class="btn" id="galClose" style="width: auto">Close</button>
+  </div>
+  <div class="gal-grid" id="galGrid"></div>
+</dialog>
+
+<script>
+/* ============================================================
+   Geometry: Islamic-style rosette generator
+   The design is a set of concentric rings. Each ring is filled
+   with star-polygon line families (chords of {m/k} stars) clipped
+   to that ring. All lines plus the ring boundaries are turned into
+   a planar arrangement, and every enclosed face becomes a region.
+   ============================================================ */
+const TAU = Math.PI * 2;
+
+function makeRng(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// Hankin's "polygons in contact" method on a radial scaffold of tiles.
+// The scaffold (a centre n-gon plus rings of cells) is never drawn: from the
+// midpoint of every tile edge two rays leave at the contact angle, and each ray
+// stops where it meets the ray from the neighbouring edge. The result is the
+// classic star-and-rosette strapwork.
+function hankinTile(verts, theta, out, snapRadii) {
+  const k = verts.length;
+  // orientation (CCW positive)
+  let ar = 0;
+  for (let i = 0; i < k; i++) { const p = verts[i], q = verts[(i + 1) % k]; ar += p[0] * q[1] - q[0] * p[1]; }
+  const sgn = ar > 0 ? 1 : -1;
+  const mids = [], plus = [], minus = [];
+  for (let i = 0; i < k; i++) {
+    const p = verts[i], q = verts[(i + 1) % k];
+    const ex = q[0] - p[0], ey = q[1] - p[1], len = Math.hypot(ex, ey);
+    const ux = ex / len, uy = ey / len;
+    const nx = -uy * sgn, ny = ux * sgn;                  // inward normal
+    const c = Math.cos(theta), s = Math.sin(theta);
+    let mid = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+    if (snapRadii) {
+      // edges lying on a drawn circle touch the circle itself, not the chord
+      const rp = Math.hypot(p[0], p[1]), rq = Math.hypot(q[0], q[1]);
+      if (Math.abs(rp - rq) < 1e-6 && snapRadii.some(r => Math.abs(r - rp) < 1e-6)) {
+        const k2 = rp / Math.hypot(mid[0], mid[1]);
+        mid = [mid[0] * k2, mid[1] * k2];
+      }
+    }
+    mids.push(mid);
+    plus.push([c * ux + s * nx, c * uy + s * ny]);        // heads toward vertex i+1
+    minus.push([-c * ux + s * nx, -c * uy + s * ny]);     // heads toward vertex i
+  }
+  for (let i = 0; i < k; i++) {
+    const j = (i + 1) % k;
+    const [ax, ay] = mids[i], [dx, dy] = plus[i];
+    const [bx, by] = mids[j], [fx, fy] = minus[j];
+    const den = dx * fy - dy * fx;
+    if (Math.abs(den) < 1e-12) continue;
+    const wx = bx - ax, wy = by - ay;
+    const t = (wx * fy - wy * fx) / den;
+    const u = (wx * dy - wy * dx) / den;
+    let px, py;
+    if (t > 1e-9 && u > 1e-9) {
+      px = ax + t * dx; py = ay + t * dy;
+    } else {
+      // Rays diverge (uneven tile): meet on the corner's bisector instead.
+      const V = verts[j], A = verts[i], B = verts[(j + 1) % k];
+      let ux = A[0] - V[0], uy = A[1] - V[1], l1 = Math.hypot(ux, uy);
+      let vx = B[0] - V[0], vy = B[1] - V[1], l2 = Math.hypot(vx, vy);
+      let gx = ux / l1 + vx / l2, gy = uy / l1 + vy / l2, gl = Math.hypot(gx, gy);
+      if (gl < 1e-9) { gx = -sgn * uy / l1; gy = sgn * ux / l1; gl = 1; }   // straight corner
+      gx /= gl; gy /= gl;
+      const hit = (mx, my, rx, ry) => {
+        const dd = rx * gy - ry * gx;
+        if (Math.abs(dd) < 1e-12) return -1;
+        const wx2 = V[0] - mx, wy2 = V[1] - my;
+        const tt = (wx2 * gy - wy2 * gx) / dd;
+        const ss = (wx2 * ry - wy2 * rx) / dd;
+        return tt > 0 && ss > 0 ? ss : -1;
+      };
+      const s1 = hit(ax, ay, dx, dy), s2 = hit(bx, by, fx, fy);
+      const valid = [s1, s2].filter(v => v > 0);
+      const sAvg = valid.length ? valid.reduce((p, q) => p + q, 0) / valid.length : Math.min(l1, l2) * 0.5;
+      px = V[0] + gx * sAvg; py = V[1] + gy * sAvg;
+    }
+    out.push([ax, ay, px, py], [bx, by, px, py]);
+  }
+}
+
+function polar(r, a) { return [r * Math.cos(a), r * Math.sin(a)]; }
+
+function generateGeometric(n, complexity, seed) {
+  const R = 500;
+  const rnd = makeRng(seed * 7 + n * 1013 + 17);
+  const L = Math.round(1 + (complexity - 1) * 5 / 9);   // rings around the centre star: 1..6
+  const maxM = Math.max(4 * n, 32);
+
+  // sectors per ring (doubling outward keeps cells roughly square)
+  const m = [n];                            // m[0] = centre polygon
+  for (let j = 1; j <= L; j++) {
+    let mj = m[j - 1];
+    if (j >= 2 && mj * 2 <= maxM && rnd() < 0.25 + 0.05 * complexity) mj *= 2;
+    m.push(mj);
+  }
+  // ring radii, built outward from 1 then scaled
+  const r = [1];
+  const grow = 0.8 + 0.3 * rnd();             // one ring proportion for the whole design keeps it rhythmic
+  for (let j = 1; j <= L; j++) r.push(r[j - 1] * (1 + (TAU / m[j]) * grow));
+  const rOuter = r[L];
+  const scale = (R * 0.94) / rOuter;
+  for (let j = 0; j <= L; j++) r[j] *= scale;
+  // the outer boundary polygon sits on the frame circle
+  const Rframe = R;
+  r[L] = Rframe;
+
+  const theta = (48 + 22 * rnd()) * Math.PI / 180;                 // contact angle, 48°..70°
+  const twist = rnd() < 0.5 ? 0 : 0.5;                              // rotate sector grid half a step
+
+  // vertex angles on boundary j = sectors of the ring just outside it (or of ring j itself on the last boundary)
+  const angleCount = j => (j < L ? m[j + 1] : m[L]);
+  const ang = (cnt, i) => (i / cnt + twist / n) * TAU;
+
+  const segs = [];
+  // centre tile: polygon through boundary 0 vertices
+  {
+    const cnt = angleCount(0);
+    const verts = [];
+    for (let i = 0; i < cnt; i++) verts.push(polar(r[0], ang(cnt, i)));
+    hankinTile(verts, theta, segs);
+  }
+  // ring cells
+  for (let j = 1; j <= L; j++) {
+    const mj = m[j];
+    const outCnt = angleCount(j);
+    const per = outCnt / mj;                       // outer vertices per cell edge (1 or 2)
+    for (let s = 0; s < mj; s++) {
+      const fixed = [polar(r[j - 1], ang(mj, s)), polar(r[j - 1], ang(mj, s + 1))];
+      for (let q = 0; q <= per; q++) fixed.push(polar(r[j], ang(outCnt, (s + 1) * per - q)));
+      hankinTile(fixed, theta, segs);
+    }
+  }
+
+  const lineSegs = segs.slice();
+  // outer boundary polygon
+  const mo = m[L];
+  for (let i = 0; i < mo; i++) {
+    const p = polar(R, ang(mo, i)), q = polar(R, ang(mo, i + 1));
+    segs.push([p[0], p[1], q[0], q[1]]);
+    lineSegs.push([p[0], p[1], q[0], q[1]]);
+  }
+  // frame circle, sharing the boundary polygon's vertices
+  const N = mo * Math.ceil(240 / mo);
+  for (let i = 0; i < N; i++) {
+    const p = polar(R, i * TAU / N + twist * TAU / n), q = polar(R, (i + 1) * TAU / N + twist * TAU / n);
+    segs.push([p[0], p[1], q[0], q[1]]);
+  }
+
+  if (LINES_ONLY) return { strokes: lineSegs.map(([a, b, c, d]) => [[a, b], [c, d]]), circles: [R], n, R };
+  const arr = buildArrangement(segs);
+  const faces = traceFaces(arr);
+  assignSymmetry(faces, n);
+  return { faces, strokes: lineSegs.map(([a, b, c, d]) => [[a, b], [c, d]]), circles: [R], bands: r.slice(), n, R };
+}
+
+/* ---------- curved / floral designs ----------
+   Concentric zones, each holding one motif: star strapwork (optionally bent
+   into curves), lotus petals, interlocking circles, scallops or a bead band.
+   Every curve is sampled into short straight pieces so the same arrangement
+   code finds the regions. */
+function bezier(p0, c, p2, steps) {
+  const out = [];
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps, a = (1 - t) * (1 - t), b = 2 * (1 - t) * t, d = t * t;
+    out.push([a * p0[0] + b * c[0] + d * p2[0], a * p0[1] + b * c[1] + d * p2[1]]);
+  }
+  out[0] = p0; out[steps] = p2;
+  return out;
+}
+function stepsFor(len) { return Math.max(8, Math.min(72, Math.ceil(len / 3))); }
+function circlePts(cx, cy, rad, start = 0) {
+  const steps = Math.max(24, Math.min(180, Math.ceil(TAU * rad / 2.5)));
+  const out = [];
+  for (let i = 0; i <= steps; i++) out.push([cx + rad * Math.cos(start + i * TAU / steps), cy + rad * Math.sin(start + i * TAU / steps)]);
+  out[steps] = out[0];
+  return out;
+}
+
+// Keep the parts of a polyline inside the ring ra..rb (overshooting by a hair so
+// cut ends cross the boundary; the leftover stubs are pruned later).
+function clipToRing(pts, ra, rb) {
+  const D = 0.3, lo = ra > 0 ? ra - D : -1, hi = rb + D;
+  const inside = p => { const r = Math.hypot(p[0], p[1]); return r >= lo && r <= hi; };
+  const cross = (p, q, rad) => {
+    const dx = q[0] - p[0], dy = q[1] - p[1];
+    const A = dx * dx + dy * dy, B = 2 * (p[0] * dx + p[1] * dy), C = p[0] * p[0] + p[1] * p[1] - rad * rad;
+    const disc = B * B - 4 * A * C;
+    if (disc < 0) return null;
+    const sq = Math.sqrt(disc);
+    for (const t of [(-B - sq) / (2 * A), (-B + sq) / (2 * A)]) if (t >= 0 && t <= 1) return [p[0] + t * dx, p[1] + t * dy];
+    return null;
+  };
+  const runs = [];
+  let cur = inside(pts[0]) ? [pts[0]] : null;
+  for (let i = 1; i < pts.length; i++) {
+    const p = pts[i - 1], q = pts[i], qi = inside(q);
+    if (cur && qi) cur.push(q);
+    else if (cur && !qi) {
+      const r = Math.hypot(q[0], q[1]) > hi ? hi : lo;
+      const x = cross(p, q, r); if (x) cur.push(x);
+      runs.push(cur); cur = null;
+    } else if (!cur && qi) {
+      const r = Math.hypot(p[0], p[1]) > hi ? hi : lo;
+      const x = cross(p, q, r);
+      cur = x ? [x, q] : [q];
+    }
+  }
+  if (cur) runs.push(cur);
+  return runs.filter(r => r.length > 1);
+}
+
+function cubic(p0, c1, c2, p3, steps = 16) {
+  const out = [];
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps, u = 1 - t;
+    const a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t;
+    out.push([a * p0[0] + b * c1[0] + c * c2[0] + d * p3[0], a * p0[1] + b * c1[1] + c * c2[1] + d * p3[1]]);
+  }
+  out[0] = p0; out[steps] = p3;
+  return out;
+}
+// circular arc from p0 through pm to p2
+function arc3(p0, pm, p2) {
+  const [ax, ay] = p0, [bx, by] = pm, [cx, cy] = p2;
+  const d = 2 * (ax * (by - cy) + bx * (cy - ay) + cx * (ay - by));
+  const ux = ((ax * ax + ay * ay) * (by - cy) + (bx * bx + by * by) * (cy - ay) + (cx * cx + cy * cy) * (ay - by)) / d;
+  const uy = ((ax * ax + ay * ay) * (cx - bx) + (bx * bx + by * by) * (ax - cx) + (cx * cx + cy * cy) * (bx - ax)) / d;
+  const r = Math.hypot(ax - ux, ay - uy);
+  const a0 = Math.atan2(ay - uy, ax - ux), am = Math.atan2(by - uy, bx - ux), a2 = Math.atan2(cy - uy, cx - ux);
+  const norm = x => ((x % TAU) + TAU) % TAU;
+  let sweep = norm(a2 - a0);
+  if (norm(am - a0) > sweep) sweep -= TAU;                // go the other way round
+  const steps = Math.max(12, Math.min(128, Math.ceil(Math.abs(sweep) * r / 2.5)));
+  const out = [];
+  for (let i = 0; i <= steps; i++) out.push([ux + r * Math.cos(a0 + sweep * i / steps), uy + r * Math.sin(a0 + sweep * i / steps)]);
+  out[0] = p0; out[steps] = p2;
+  return out;
+}
+// local motif frame centred at radius rc and angle a: x runs sideways, y outward (or inward)
+function frame(rc, a, S, outward) {
+  const er = [Math.cos(a), Math.sin(a)], et = [-Math.sin(a), Math.cos(a)], sy = outward ? 1 : -1;
+  return (x, y) => [er[0] * (rc + sy * y * S) + et[0] * x * S, er[1] * (rc + sy * y * S) + et[1] * x * S];
+}
+
+function gcdInt(a, b) { return b ? gcdInt(b, a % b) : a; }
+function generateCurved(n, complexity, seed, style) {
+  const R = 500, floral = style === 'floral', amish = style === 'amish', deco = style === 'deco';
+  const rose = style === 'rose', kamon = style === 'kamon', sw = style === 'southwest', yantra = style === 'yantra';
+  const rnd = makeRng(seed * 7 + n * 1013 + ({ deco: 67, amish: 41, floral: 29, rose: 83, kamon: 97, southwest: 101, yantra: 109 }[style] || 17));
+  const maxM = Math.max(4 * n, 32);
+  const Z = Math.round(1 + (complexity - 1) * 6 / 9);       // zones around the centre: 1..7
+  const twist = rnd() < 0.5 ? 0 : 0.5;
+  const theta = (50 + 18 * rnd()) * Math.PI / 180;
+  let bend = (floral ? 0.14 + 0.1 * rnd() : (rnd() < 0.5 ? 0.12 : 0)) * (rnd() < 0.5 ? 1 : -1);
+  if (rose || kamon || sw || yantra) bend = 0;
+  const centre = rose ? 'rosette' : kamon ? 'kiku' : sw ? 'navajo' : yantra ? 'yantra'
+    : deco ? 'sunburst' : amish ? (rnd() < 0.6 && n <= 10 ? 'lonestar' : 'compass') : floral ? 'flower' : 'star';
+  const pool = rose
+    ? ['lancets', 'tracery', 'arcade', 'cusps', 'lancets', 'tracery']
+    : kamon
+    ? ['seigaiha', 'asanoha', 'shippo', 'kikko', 'seigaiha', 'shippo']
+    : sw
+    ? ['stepdiamonds', 'lightning', 'arrows', 'feathers', 'pueblo', 'sawtooth']
+    : yantra
+    ? ['lotus', 'gates', 'kolam', 'lotus', 'beads', 'kolam']
+    : deco
+    ? ['fans', 'chevrons', 'steps', 'rays', 'bands', 'fans']
+    : amish
+    ? ['sawtooth', 'hearts', 'tulips', 'diamonds', 'scallop', 'sawtooth']
+    : floral
+    ? ['petals', 'petals', 'chain', 'scallop', 'beads', 'hankin']
+    : ['hankin', 'hankin', 'petals', 'chain', 'scallop', 'beads'];
+
+  const zones = [];
+  let m = n, prev = centre === 'star' ? 'hankin' : centre === 'lonestar' ? 'diamonds' : centre === 'sunburst' ? 'rays' : centre === 'flower' || centre === 'compass' ? 'petals' : 'none';
+  for (let z = 0; z < Z; z++) {
+    let t, guard = 0;
+    do { t = pool[Math.floor(rnd() * pool.length)]; } while ((t === prev || (t === 'beads' && z === 0)) && guard++ < 20);
+    if (z === Z - 1 && t === 'beads') t = 'scallop';
+    while (TAU / m > 0.62 && m * 2 <= maxM) m *= 2;
+    if (z > 0 && rnd() < 0.3 && m * 2 <= maxM) m *= 2;
+    const f = { hankin: 1.0, petals: 1.5, chain: 0.95, scallop: 0.8, beads: 0.5,
+                sawtooth: 0.6, hearts: 1.1, tulips: 1.5, diamonds: 0.9,
+                fans: 0.75, chevrons: 0.9, steps: 1.0, rays: 0.9, bands: 0.45,
+                lancets: 1.6, tracery: 1.0, arcade: 0.9, cusps: 0.6,
+                seigaiha: 1.0, asanoha: 1.0, shippo: 0.9, kikko: 0.8,
+                stepdiamonds: 1.0, lightning: 0.7, arrows: 0.9, feathers: 1.4, pueblo: 0.9,
+                lotus: 1.3, gates: 0.6, kolam: 0.9 }[t] * TAU / m;
+    zones.push({ type: t, m, f });
+    prev = t;
+  }
+  // scale zone thicknesses so the centre keeps a pleasing share of the design
+  const target = (centre === 'lonestar' ? 0.56 : 0.42) - 0.024 * (complexity - 1);
+  let lo = 0.02, hi = 5;
+  for (let it = 0; it < 60; it++) {
+    const g = (lo + hi) / 2;
+    const prod = zones.reduce((p, z) => p * (1 + z.f * g), 1);
+    if (1 / prod > target) lo = g; else hi = g;
+  }
+  const g = (lo + hi) / 2;
+  const radii = [1];
+  for (const z of zones) radii.push(radii[radii.length - 1] * (1 + z.f * g));
+  const sc = R / radii[radii.length - 1];
+  for (let i = 0; i < radii.length; i++) radii[i] *= sc;
+  radii[radii.length - 1] = R;
+
+  const ang = (cnt, i) => (i / cnt + twist / n) * TAU;
+  const strokes = [];
+  const add = (pts, ra, rb) => { for (const run of clipToRing(pts, ra, rb)) strokes.push(run); };
+  const bent = (a, b, cen, ra, rb) => {
+    if (!bend) { add([a, b], ra, rb); return; }
+    const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    let nx = -(b[1] - a[1]) / len, ny = (b[0] - a[0]) / len;
+    if ((cen[0] - mx) * nx + (cen[1] - my) * ny < 0) { nx = -nx; ny = -ny; }
+    add(bezier(a, [mx + nx * bend * len, my + ny * bend * len], b, stepsFor(len)), ra, rb);
+  };
+  const hankinRing = (cells, ra, rb, snaps = [ra, rb]) => {
+    for (const verts of cells) {
+      const out = [];
+      hankinTile(verts, theta, out, snaps);
+      const cen = verts.reduce((c, v) => [c[0] + v[0] / verts.length, c[1] + v[1] / verts.length], [0, 0]);
+      for (const [x1, y1, x2, y2] of out) bent([x1, y1], [x2, y2], cen, ra, rb);
+    }
+  };
+  const petal = (base1, base2, tip, bulge, ra, rb) => {
+    // two curved sides meeting at a point, swelling outward from the petal's axis
+    const mid = [(base1[0] + base2[0]) / 2, (base1[1] + base2[1]) / 2];
+    for (const b of [base1, base2]) {
+      const ax = tip[0] - b[0], ay = tip[1] - b[1], len = Math.hypot(ax, ay);
+      let nx = -ay / len, ny = ax / len;
+      const cx = (b[0] + tip[0]) / 2, cy = (b[1] + tip[1]) / 2;
+      const axis = [tip[0] - mid[0], tip[1] - mid[1]];
+      // push away from the axis line
+      const side = (cx - mid[0]) * axis[1] - (cy - mid[1]) * axis[0];
+      const nside = nx * axis[1] - ny * axis[0];
+      if (Math.abs(side) > 1e-9 ? Math.sign(nside) !== Math.sign(side) : false) { nx = -nx; ny = -ny; }
+      add(bezier(b, [cx + nx * bulge * len, cy + ny * bulge * len], tip, stepsFor(len)), ra, rb);
+    }
+  };
+  // centre
+  const r0 = radii[0], extraCircles = [];
+  // straight line whose ends overshoot their circles a hair, so they always connect
+  const line = (a, b, ra, rb) => add([a, b], ra, rb);
+  const P = (r, a) => polar(r, a);
+  const arcPts = (r, a1, a2) => {
+    const steps = Math.max(2, Math.ceil(Math.abs(a2 - a1) * r / 2.5));
+    const out = [];
+    for (let i = 0; i <= steps; i++) out.push(P(r, a1 + (a2 - a1) * i / steps));
+    return out;
+  };
+  // Gothic pointed arch window in bay i of cnt, between radii ra and rb
+  function lancet(i, cnt, ra, rb, split) {
+    const a0 = ang(cnt, i), da = TAU / cnt, h = rb - ra;
+    const al = a0 + da * 0.2, ar = a0 + da * 0.8, ac = a0 + da * 0.5;
+    const sill = ra + h * 0.1, spring = ra + h * 0.5, apex = rb - h * 0.1;
+    const L = [P(spring, al), P(sill, al)].concat(arcPts(sill, al, ar).slice(1), [P(spring, ar)]);
+    add(L, ra, rb);
+    // two arcs meeting at a point: each leaves its jamb upright and reaches the apex at an angle
+    const sp = apex - spring;
+    add(cubic(P(spring, al), P(spring + sp * 0.5, al), P(apex - sp * 0.28, al + (ac - al) * 0.5), P(apex, ac), 28), ra, rb);
+    add(cubic(P(spring, ar), P(spring + sp * 0.5, ar), P(apex - sp * 0.28, ar - (ar - ac) * 0.5), P(apex, ac), 28), ra, rb);
+    if (split) {
+      const sp2 = ra + h * 0.42, top = ra + h * 0.66;
+      line(P(sill, ac), P(sp2, ac), ra, rb);
+      for (const [x0, x1] of [[al, ac], [ac, ar]]) {
+        const xm = (x0 + x1) / 2;
+        const s2 = top - sp2;
+        add(cubic(P(sp2, x0), P(sp2 + s2 * 0.5, x0), P(top - s2 * 0.28, (x0 + xm) / 2), P(top, xm), 18), ra, rb);
+        add(cubic(P(sp2, x1), P(sp2 + s2 * 0.5, x1), P(top - s2 * 0.28, (x1 + xm) / 2), P(top, xm), 18), ra, rb);
+      }
+    }
+  }
+  // stepped (pixel) diamond centred at radius rc, angle a; sx across, sy along the radius
+  function stepDiamond(rc, a, sx, sy, k, plain) {
+    const q = [[0, 1]];
+    for (let j = 1; j <= k; j++) q.push([j / k, 1 - (j - 1) / k], [j / k, 1 - j / k]);
+    const loop = [];
+    for (const [fx, fy] of [[1, 1], [1, -1], [-1, -1], [-1, 1]]) {
+      const part = (fx * fy > 0 ? q : q.slice().reverse()).map(([x, y]) => [x * fx, y * fy]);
+      for (const pt of part) { const l = loop[loop.length - 1]; if (!l || Math.abs(l[0] - pt[0]) + Math.abs(l[1] - pt[1]) > 1e-9) loop.push(pt); }
+    }
+    loop.push(loop[0]);
+    if (plain) return loop.map(([x, y]) => [x * sx, y * sy]);
+    const er = [Math.cos(a), Math.sin(a)], et = [-Math.sin(a), Math.cos(a)];
+    // radial direction curves gently with the ring so steps stay square-on to the centre
+    return loop.map(([x, y]) => { const r = rc + y * sy, t = a + x * sx / Math.max(rc, 1); return [r * Math.cos(t), r * Math.sin(t)]; });
+  }
+  // visible parts of a circle that sits behind other circles (for overlapping waves)
+  function circleBehind(cx, cy, rad, front) {
+    const cut = [];
+    for (const f of front) {
+      const dx = f[0] - cx, dy = f[1] - cy, d = Math.hypot(dx, dy);
+      if (d >= rad + f[2] || d < 1e-9) continue;
+      const k = (rad * rad + d * d - f[2] * f[2]) / (2 * rad * d);
+      if (k >= 1) continue;
+      if (k <= -1) return [];
+      const phi = Math.atan2(dy, dx), w = Math.acos(k);
+      cut.push([phi - w, phi + w]);
+    }
+    // visible = full turn minus the hidden intervals
+    const norm = x => ((x % TAU) + TAU) % TAU;
+    const ev = [];
+    for (const [a, b] of cut) { const s0 = norm(a), len = b - a; if (s0 + len <= TAU) ev.push([s0, s0 + len]); else { ev.push([s0, TAU]); ev.push([0, s0 + len - TAU]); } }
+    ev.sort((x, y) => x[0] - y[0]);
+    const vis = [];
+    let at = 0;
+    for (const [a, b] of ev) { if (a > at) vis.push([at, a]); at = Math.max(at, b); }
+    if (at < TAU) vis.push([at, TAU]);
+    if (vis.length > 1 && vis[0][0] === 0 && vis[vis.length - 1][1] === TAU) { const last = vis.pop(); vis[0] = [last[0] - TAU, vis[0][1]]; }
+    return vis.map(([a, b]) => {
+      const st = Math.max(4, Math.ceil((b - a) * rad / 4)), pts = [];
+      for (let j = 0; j <= st; j++) { const t = a + (b - a) * j / st; pts.push([cx + rad * Math.cos(t), cy + rad * Math.sin(t)]); }
+      return pts;
+    });
+  }
+
+  if (centre === 'sunburst') {
+    // Art Deco sunburst: long wedges reaching the rim, short kites between them
+    const hub = r0 * (0.14 + 0.05 * rnd()), k = 2 * n, dl = Math.PI / k * (0.35 + 0.2 * rnd());
+    for (let i = 0; i < k; i += 2) {
+      const a = ang(k, i);
+      line(P(hub - 0.25, a), P(r0 + 0.25, a - dl), 0, r0);
+      line(P(hub - 0.25, a), P(r0 + 0.25, a + dl), 0, r0);
+      const b = ang(k, i + 1), mid = hub + (r0 - hub) * 0.42, tip = hub + (r0 - hub) * 0.8;
+      add([P(hub - 0.25, b), P(mid, b - dl * 1.1), P(tip, b), P(mid, b + dl * 1.1), P(hub - 0.25, b)], 0, r0);
+    }
+    extraCircles.push(hub);
+    if (rnd() < 0.6) extraCircles.push(hub * 0.55);
+  } else if (centre === 'lonestar') {
+    // quilt Lone Star: every point is a diamond pieced from a k x k grid of smaller diamonds
+    const k = 2 + Math.floor(complexity / 3);
+    const L = r0 / (2 * Math.cos(Math.PI / n));
+    for (let i = 0; i < n; i++) {
+      const u = polar(1, ang(n, i)), v = polar(1, ang(n, i + 1)), tip = polar(r0, ang(n, i + 0.5));
+      const P = (a, b) => [L * (a * u[0] + b * v[0]), L * (a * u[1] + b * v[1])];
+      add([[0, 0], P(1, 0)], 0, r0);
+      add([P(1, 0), tip, P(0, 1)], 0, r0);
+      for (let q = 1; q < k; q++) { add([P(q / k, 0), P(q / k, 1)], 0, r0); add([P(0, q / k), P(1, q / k)], 0, r0); }
+    }
+  } else if (centre === 'compass') {
+    // hex-sign compass rosette drawn with true circular arcs
+    const w = Math.PI / n * (0.8 + 0.15 * rnd());
+    for (let i = 0; i < n; i++) {
+      const a = ang(n, i + 0.5), tip = polar(r0, a);
+      for (const sgn of [-1, 1]) add(arc3([0, 0], polar(r0 * 0.5 / Math.cos(w * 0.6), a + sgn * w * 0.6), tip), 0, r0);
+    }
+    if (rnd() < 0.7) for (let i = 0; i < n; i++) {
+      const a = ang(n, i), tip = polar(r0 * 0.55, a);
+      for (const sgn of [-1, 1]) add(arc3([0, 0], polar(r0 * 0.28 / Math.cos(w * 0.5), a + sgn * w * 0.5), tip), 0, r0);
+    }
+    extraCircles.push(r0 * 0.12);
+  } else if (centre === 'rosette') {
+    // Gothic rose: foiled hub, then spokes with a pointed lancet in every bay
+    const rh = r0 * 0.11, rc = r0 * (0.34 + 0.06 * rnd());
+    for (let i = 0; i < n; i++) add(arc3(P(rh, ang(n, i)), P(rc, ang(n, i + 0.5)), P(rh, ang(n, i + 1))), 0, r0);
+    extraCircles.push(rh, rc);
+    for (let i = 0; i < n; i++) { line(P(rc - 0.25, ang(n, i)), P(r0 + 0.25, ang(n, i)), rc, r0); lancet(i, n, rc, r0, false); }
+  } else if (centre === 'kiku') {
+    // chrysanthemum crest: 2n round-tipped petals around a disc
+    const rh = r0 * (0.2 + 0.06 * rnd()), k = 2 * n, half = 0.36;
+    for (let j = 0; j < k; j++) {
+      const a = ang(k, j), da = TAU / k * half, rt = r0 - TAU * r0 / k * half * 0.9;
+      add([P(rh - 0.25, a - da), P(rt, a - da)].concat(arc3(P(rt, a - da), P(r0 * 0.985, a), P(rt, a + da)).slice(1), [P(rh - 0.25, a + da)]), 0, r0);
+    }
+    extraCircles.push(rh);
+    if (rnd() < 0.6) for (let j = 0; j < k; j++) add(circlePts(...P(rh * 0.62, ang(k, j)), rh * Math.min(0.28, 1.6 / k * 1.3), ang(k, j)), 0, rh);
+  } else if (centre === 'navajo') {
+    // Navajo star: n stepped diamonds around a stepped hub
+    const sy = r0 * 0.43, sx = Math.min(r0 * 0.36, r0 * 0.55 * Math.sin(Math.PI / n) * 0.95);
+    for (let i = 0; i < n; i++) {
+      for (const sc of [1, 0.5]) add(stepDiamond(r0 * 0.55, ang(n, i), sx * sc, sy * sc, 3), 0, r0);
+    }
+    extraCircles.push(r0 * 0.1);
+    add(stepDiamond(0, 0, r0 * 0.07, r0 * 0.07, 2, true), 0, r0);
+  } else if (centre === 'yantra') {
+    // interlocking star polygons around a bindu, as in a yantra
+    const s2 = Math.max(2, Math.floor(n / 3));
+    for (let j = 0; j < 3; j++) {
+      const rj = r0 * (0.42 + 0.27 * j), off = j % 2 ? 0.5 : 0, pts = [];
+      let v = 0;
+      do { pts.push(P(rj, ang(n, v + off))); v = (v + s2) % n; } while (v !== 0);
+      pts.push(pts[0]);
+      // a star polygon {n/s2} may need several separate loops when n and s2 share a factor
+      const g = gcdInt(n, s2);
+      for (let q = 0; q < g; q++) {
+        const loop = [];
+        let u = q;
+        do { loop.push(P(rj, ang(n, u + off))); u = (u + s2) % n; } while (u !== q);
+        loop.push(loop[0]);
+        add(loop, 0, r0);
+      }
+    }
+    extraCircles.push(r0 * 0.05, r0 * 0.97);
+  } else if (centre === 'star') {
+    // a full rosette: central star ringed by petals, touching the circle
+    const ri = r0 / (1 + (TAU / n) * (0.85 + 0.25 * rnd()));
+    const cells = [[]];
+    for (let i = 0; i < n; i++) cells[0].push(polar(ri, ang(n, i)));
+    for (let i = 0; i < n; i++) cells.push([polar(ri, ang(n, i)), polar(ri, ang(n, i + 1)), polar(r0, ang(n, i + 1)), polar(r0, ang(n, i))]);
+    hankinRing(cells, 0, r0, [r0]);
+  } else {
+    const hub = r0 * (0.14 + 0.06 * rnd()), bulge = 0.14 + 0.1 * rnd();
+    for (let i = 0; i < n; i++) petal(polar(hub, ang(n, i)), polar(hub, ang(n, i + 1)), polar(r0, ang(n, i + 0.5)), bulge, 0, r0);
+    if (rnd() < 0.7) for (let i = 0; i < n; i++) petal(polar(hub, ang(n, i + 0.5)), polar(hub, ang(n, i + 1.5)), polar(hub + (r0 - hub) * 0.6, ang(n, i + 1)), bulge, 0, r0);
+    if (rnd() < 0.6) for (let i = 0; i < n; i++) {
+      const b = polar(hub, ang(n, i + 0.5)), tip = polar(hub + (r0 - hub) * 0.68, ang(n, i + 0.5)), a = ang(n, i + 0.5);
+      for (const sgn of [-1, 1]) add(bezier(b, polar(hub + (r0 - hub) * 0.34, a + sgn * Math.PI / n * 0.45), tip, stepsFor(r0)), 0, r0);
+    }
+    extraCircles.push(hub);
+  }
+
+  zones.forEach((z, zi) => {
+    const ra = radii[zi], rb = radii[zi + 1], h = rb - ra, mz = z.m;
+    if (z.type === 'hankin') {
+      const cells = [];
+      for (let s = 0; s < mz; s++) cells.push([polar(ra, ang(mz, s)), polar(ra, ang(mz, s + 1)), polar(rb, ang(mz, s + 1)), polar(rb, ang(mz, s))]);
+      hankinRing(cells, ra, rb);
+    } else if (z.type === 'petals') {
+      const bulge = 0.12 + 0.12 * rnd();
+      const back = rnd() < 0.55, inner = rnd() < 0.5;
+      for (let i = 0; i < mz; i++) {
+        petal(polar(ra, ang(mz, i)), polar(ra, ang(mz, i + 1)), polar(rb, ang(mz, i + 0.5)), bulge, ra, rb);
+        if (back) petal(polar(ra, ang(mz, i + 0.5)), polar(ra, ang(mz, i + 1.5)), polar(ra + h * 0.62, ang(mz, i + 1)), bulge, ra, rb);
+        if (inner) {
+          const b = polar(ra, ang(mz, i + 0.5)), tip = polar(ra + h * 0.7, ang(mz, i + 0.5));
+          const a = ang(mz, i + 0.5), w = TAU / mz * 0.22;
+          for (const sgn of [-1, 1]) add(bezier(b, polar(ra + h * 0.35, a + sgn * w), tip, stepsFor(h)), ra, rb);
+        }
+      }
+    } else if (z.type === 'chain') {
+      const rc = (ra + rb) / 2, off = rnd() < 0.5 ? 0.5 : 0;
+      let rad = h * 0.46;
+      const q = rad / (rc * Math.sin(Math.PI / mz));
+      if (q > 0.85 && q < 1.15) rad = 1.15 * rc * Math.sin(Math.PI / mz);   // avoid near-tangent neighbours
+      for (let i = 0; i < mz; i++) {
+        const [cx, cy] = polar(rc, ang(mz, i + off));
+        add(circlePts(cx, cy, rad, Math.atan2(cy, cx)), ra, rb);
+      }
+      if (rnd() < 0.5) for (let i = 0; i < mz; i++) { const [cx, cy] = polar(rc, ang(mz, i + off)); add(circlePts(cx, cy, Math.min(rad * 0.35, h * 0.18)), ra, rb); }
+    } else if (z.type === 'scallop') {
+      const dots = rnd() < 0.6;
+      for (let i = 0; i < mz; i++) {
+        const p0 = polar(ra, ang(mz, i)), p2 = polar(ra, ang(mz, i + 1)), apex = polar(ra + h * 0.78, ang(mz, i + 0.5));
+        const c = [2 * apex[0] - (p0[0] + p2[0]) / 2, 2 * apex[1] - (p0[1] + p2[1]) / 2];
+        add(bezier(p0, c, p2, stepsFor(h * 2.5)), ra, rb);
+        add([polar(ra, ang(mz, i)), polar(rb, ang(mz, i))], ra, rb);
+        if (dots) { const [cx, cy] = polar(ra + h * 0.36, ang(mz, i + 0.5)); add(circlePts(cx, cy, Math.min(h * 0.17, TAU * ra / mz * 0.18)), ra, rb); }
+      }
+    } else if (z.type === 'fans') {
+      // overlapping deco fans: nested arcs and ribs rising from the inner circle
+      const W = TAU * ra / mz, rho = Math.min(W * 0.62, h * 0.95), rings = rho > 40 ? 3 : 2, ribs = rnd() < 0.6;
+      for (let i = 0; i < mz; i++) {
+        const a = ang(mz, i + 0.5), B = P(ra, a);
+        for (let q = 1; q <= rings; q++) {
+          const r = rho * q / rings, pts = [];
+          for (let j = 0; j <= 40; j++) {
+            const t = a - Math.PI / 2 - 0.35 + (Math.PI + 0.7) * j / 40;
+            pts.push([B[0] + r * Math.cos(t), B[1] + r * Math.sin(t)]);
+          }
+          add(pts, ra, rb);
+        }
+        if (ribs) for (const da of [-Math.PI / 4, 0, Math.PI / 4]) {
+          line(P(ra - 0.25, a), [B[0] + rho * Math.cos(a + da), B[1] + rho * Math.sin(a + da)], ra, rb);
+        }
+      }
+    } else if (z.type === 'chevrons') {
+      const k = h > 50 ? 3 : 2;
+      for (let q = 0; q < k; q++) {
+        const lo = ra + h * (0.12 + q * 0.78 / k), hi = lo + h * 0.78 / k * 0.85, pts = [];
+        for (let i = 0; i <= mz; i++) { pts.push(P(lo, ang(mz, i))); if (i < mz) pts.push(P(hi, ang(mz, i + 0.5))); }
+        add(pts, ra, rb);
+      }
+    } else if (z.type === 'steps') {
+      // stepped ziggurats: arcs at rising radii joined by radial risers
+      const lv = [0.3, 0.58, 0.86], inset = [0, 0.14, 0.28];
+      for (let i = 0; i < mz; i++) {
+        const a0 = ang(mz, i), a1 = ang(mz, i + 1), da = a1 - a0, pts = [];
+        pts.push(P(ra - 0.25, a0 + da * 0.04));
+        for (let q = 0; q < 3; q++) {
+          const r = ra + h * lv[q], s = a0 + da * (0.04 + inset[q] * 0.9);
+          pts.push(P(r, s));
+          if (q < 2) pts.push(P(r, a0 + da * (0.04 + inset[q + 1] * 0.9)));
+          else pts.push(...arcPts(r, s, a1 - da * (0.04 + inset[q] * 0.9)).slice(1));
+        }
+        for (let q = 1; q >= 0; q--) {
+          const r = ra + h * lv[q];
+          pts.push(P(r, a1 - da * (0.04 + inset[q + 1] * 0.9)), P(r, a1 - da * (0.04 + inset[q] * 0.9)));
+        }
+        pts.push(P(ra - 0.25, a1 - da * 0.04));
+        add(pts, ra, rb);
+      }
+    } else if (z.type === 'rays') {
+      const rm = ra + h * 0.5;
+      extraCircles.push(rm);
+      for (let j = 0; j < 2 * mz; j++) {
+        const a = ang(2 * mz, j);
+        add([P(j % 2 ? rm : ra, a), P(rb, a)], ra, rb);
+      }
+    } else if (z.type === 'bands') {
+      const r1 = ra + h * 0.3, r2 = ra + h * 0.7;
+      extraCircles.push(r1, r2);
+      for (let i = 0; i < mz; i++) {
+        const a = ang(mz, i + 0.5), da = TAU / mz * 0.18;
+        add([P(r1, a), P((r1 + r2) / 2, a + da), P(r2, a), P((r1 + r2) / 2, a - da), P(r1, a)], ra, rb);
+      }
+    } else if (z.type === 'sawtooth') {
+      // quilt sawtooth border: a ring of triangles
+      const pts = [];
+      for (let i = 0; i <= mz; i++) { pts.push(polar(ra, ang(mz, i))); if (i < mz) pts.push(polar(rb, ang(mz, i + 0.5))); }
+      add(pts, ra, rb);
+      if (rnd() < 0.5) for (let i = 0; i < mz; i++) add([polar(ra, ang(mz, i + 0.5)), polar(rb, ang(mz, i + 0.5))], ra, rb);
+    } else if (z.type === 'diamonds') {
+      const rm = (ra + rb) / 2;
+      for (let i = 0; i < mz; i++) {
+        add([polar(ra, ang(mz, i + 0.5)), polar(rm, ang(mz, i + 1)), polar(rb, ang(mz, i + 0.5)), polar(rm, ang(mz, i)), polar(ra, ang(mz, i + 0.5))], ra, rb);
+      }
+      if (rnd() < 0.5) for (let i = 0; i < mz; i++) add([polar(ra, ang(mz, i + 0.5)), polar(rb, ang(mz, i + 0.5))], ra, rb);
+    } else if (z.type === 'hearts') {
+      const S = Math.min(h * 0.8, TAU * (ra + h / 2) / mz * 0.75), out = rnd() < 0.7, div = rnd() < 0.6;
+      for (let i = 0; i < mz; i++) {
+        const fr = frame((ra + rb) / 2, ang(mz, i + 0.5), S, out);
+        for (const sx of [-1, 1]) add(cubic(fr(0, -0.5), fr(sx * 0.1, -0.25), fr(sx * 0.55, -0.1), fr(sx * 0.5, 0.2)).concat(
+          cubic(fr(sx * 0.5, 0.2), fr(sx * 0.45, 0.5), fr(sx * 0.05, 0.52), fr(0, 0.28)).slice(1)), ra, rb);
+        if (div) add([polar(ra, ang(mz, i)), polar(rb, ang(mz, i))], ra, rb);
+      }
+    } else if (z.type === 'tulips') {
+      const S = Math.min(h * 0.95, TAU * (ra + h / 2) / mz * 0.95);
+      for (let i = 0; i < mz; i++) {
+        const a = ang(mz, i + 0.5), fr = frame(ra + S / 2, a, S, true);
+        const base = fr(0, -0.12);
+        add([polar(ra, a), base], ra, rb);                                       // stem
+        for (const sx of [-1, 1]) {
+          add(bezier(base, fr(sx * 0.32, 0.12), fr(0, 0.45), 16), ra, rb);       // centre petal
+          add(bezier(base, fr(sx * 0.5, -0.05), fr(sx * 0.42, 0.34), 14), ra, rb); // side petal outer edge
+          add(bezier(base, fr(sx * 0.12, 0.1), fr(sx * 0.42, 0.34), 14), ra, rb);  // side petal inner edge
+          add(bezier(fr(0, -0.35), fr(sx * 0.35, -0.42), fr(sx * 0.3, -0.2), 12), ra, rb); // leaf
+          add(bezier(fr(0, -0.35), fr(sx * 0.1, -0.2), fr(sx * 0.3, -0.2), 12), ra, rb);
+        }
+      }
+    } else if (z.type === 'beads') {
+      const ticks = rnd() < 0.6;
+      for (let i = 0; i < mz; i++) {
+        const [cx, cy] = polar((ra + rb) / 2, ang(mz, i + 0.5));
+        add(circlePts(cx, cy, Math.min(h * 0.3, TAU * ra / mz * 0.3)), ra, rb);
+        if (ticks) add([polar(ra, ang(mz, i)), polar(rb, ang(mz, i))], ra, rb);
+      }
+    } else if (z.type === 'lancets') {
+      const split = TAU * ra / mz > h * 0.55 && rnd() < 0.7;
+      for (let i = 0; i < mz; i++) {
+        line(P(ra - 0.25, ang(mz, i)), P(rb + 0.25, ang(mz, i)), ra, rb);
+        lancet(i, mz, ra, rb, split);
+      }
+      if (rnd() < 0.6) for (let i = 0; i < mz; i++) add(circlePts(...P(rb - h * 0.12, ang(mz, i)), Math.min(h * 0.07, TAU * rb / mz * 0.09), ang(mz, i)), ra, rb);
+    } else if (z.type === 'tracery') {
+      const rc = (ra + rb) / 2, rad = Math.min(h * 0.44, rc * Math.sin(Math.PI / mz) * 0.82), foils = rnd() < 0.5 ? 3 : 4;
+      for (let i = 0; i < mz; i++) {
+        const a = ang(mz, i + 0.5), [cx, cy] = P(rc, a);
+        add(circlePts(cx, cy, rad, a), ra, rb);
+        for (let k = 0; k < foils; k++) {
+          const t = a + TAU * k / foils, fc = [cx + rad * 0.42 * Math.cos(t), cy + rad * 0.42 * Math.sin(t)];
+          add(circlePts(fc[0], fc[1], rad * 0.42, t), ra, rb);
+        }
+        line(P(ra - 0.25, ang(mz, i)), P(rb + 0.25, ang(mz, i)), ra, rb);
+      }
+    } else if (z.type === 'arcade') {
+      const cusped = rnd() < 0.6;
+      for (let i = 0; i < mz; i++) {
+        const a0 = ang(mz, i), a1 = ang(mz, i + 1), am = ang(mz, i + 0.5);
+        line(P(ra - 0.25, a0), P(rb + 0.25, a0), ra, rb);
+        add(arc3(P(ra + h * 0.55, a0), P(ra + h * 0.88, am), P(ra + h * 0.55, a1)), ra, rb);
+        if (cusped) {
+          line(P(ra - 0.25, am), P(ra + h * 0.42, am), ra, rb);
+          add(arc3(P(ra + h * 0.42, a0), P(ra + h * 0.62, ang(mz, i + 0.25)), P(ra + h * 0.42, am)), ra, rb);
+          add(arc3(P(ra + h * 0.42, am), P(ra + h * 0.62, ang(mz, i + 0.75)), P(ra + h * 0.42, a1)), ra, rb);
+        }
+      }
+    } else if (z.type === 'cusps') {
+      const eye = rnd() < 0.6;
+      for (let i = 0; i < mz; i++) {
+        const am = ang(mz, i + 0.5);
+        add(arc3(P(rb, ang(mz, i)), P(ra + h * 0.3, am), P(rb, ang(mz, i + 1))), ra, rb);
+        if (eye) add(circlePts(...P(ra + h * 0.68, am), Math.min(h * 0.16, TAU * rb / mz * 0.12), am), ra, rb);
+      }
+    } else if (z.type === 'seigaiha') {
+      // overlapping waves: each row sits in front of the row above it
+      const rings = h > 60 ? 4 : 3, rows = [];
+      let rr = ra, row = 0;
+      while (rr < rb + 1) {
+        const off = row % 2 ? 0.5 : 0, rho = TAU * Math.max(rr, ra) / mz / 2 * 1.04, cur = [];
+        for (let i = 0; i < mz; i++) { const [cx, cy] = P(rr, ang(mz, i + off)); cur.push([cx, cy, rho]); }
+        rows.push(cur);
+        rr += rho * 0.55; row++;
+        if (row > 12) break;
+      }
+      rows.forEach((cur, j) => {
+        const front = rows.slice(0, j).flat();
+        for (const [cx, cy, rho] of cur) {
+          const near = front.filter(f => Math.hypot(f[0] - cx, f[1] - cy) < rho + f[2]);
+          for (let q = rings; q >= 1; q--) for (const run of circleBehind(cx, cy, rho * q / rings, near)) add(run, ra, rb);
+        }
+      });
+    } else if (z.type === 'asanoha') {
+      // hemp leaf: a band of triangles, each split by lines from its centre to its corners
+      const zig = [];
+      for (let i = 0; i <= mz; i++) { zig.push(P(ra, ang(mz, i))); if (i < mz) zig.push(P(rb, ang(mz, i + 0.5))); }
+      add(zig, ra, rb);
+      for (let i = 0; i < mz; i++) {
+        const up = [P(ra, ang(mz, i)), P(ra, ang(mz, i + 1)), P(rb, ang(mz, i + 0.5))];
+        const dn = [P(rb, ang(mz, i + 0.5)), P(rb, ang(mz, i + 1.5)), P(ra, ang(mz, i + 1))];
+        for (const tri of [up, dn]) {
+          const c = [(tri[0][0] + tri[1][0] + tri[2][0]) / 3, (tri[0][1] + tri[1][1] + tri[2][1]) / 3];
+          for (const v of tri) line(c, v, ra, rb);
+        }
+      }
+    } else if (z.type === 'shippo') {
+      // seven treasures: overlapping circles that leave lens and star shapes
+      const rm = (ra + rb) / 2, rad = rm * Math.sin(Math.PI / mz) * Math.SQRT2;
+      for (const [rr, off] of [[rm, 0], [ra, 0.5], [rb, 0.5]]) for (let i = 0; i < mz; i++) {
+        const a = ang(mz, i + off);
+        add(circlePts(...P(rr, a), rr === rm ? rad : TAU * rr / mz / 2 * Math.SQRT2, a), ra, rb);
+      }
+    } else if (z.type === 'kikko') {
+      // tortoiseshell: a ring of hexagons, optionally with a smaller one inside each
+      const r1 = ra + h * 0.28, r2 = rb - h * 0.28, inner = rnd() < 0.6;
+      for (let i = 0; i < mz; i++) {
+        const a0 = ang(mz, i), a1 = ang(mz, i + 1), am = ang(mz, i + 0.5);
+        const hex = [P(ra + h * 0.04, am), P(r1, a1), P(r2, a1), P(rb - h * 0.04, am), P(r2, a0), P(r1, a0), P(ra + h * 0.04, am)];
+        add(hex, ra, rb);
+        if (inner) {
+          const c = P((ra + rb) / 2, am);
+          add(hex.map(([x, y]) => [c[0] + (x - c[0]) * 0.55, c[1] + (y - c[1]) * 0.55]), ra, rb);
+        }
+      }
+    } else if (z.type === 'stepdiamonds') {
+      const rm = (ra + rb) / 2, sy = h * 0.44, sx = Math.min(h * 0.44, TAU * ra / mz * 0.46);
+      for (let i = 0; i < mz; i++) {
+        const a = ang(mz, i + 0.5);
+        add(stepDiamond(rm, a, sx, sy, 3), ra, rb);
+        add(stepDiamond(rm, a, sx * 0.5, sy * 0.5, 2), ra, rb);
+      }
+      if (rnd() < 0.5) for (let i = 0; i < mz; i++) line(P(ra - 0.25, ang(mz, i)), P(rb + 0.25, ang(mz, i)), ra, rb);
+    } else if (z.type === 'lightning') {
+      for (const [lo, hi] of [[0.12, 0.5], [0.5, 0.88]]) {
+        const pts = [];
+        for (let i = 0; i <= mz; i++) { pts.push(P(ra + h * lo, ang(mz, i))); if (i < mz) pts.push(P(ra + h * hi, ang(mz, i + 0.5))); }
+        add(pts, ra, rb);
+      }
+    } else if (z.type === 'arrows') {
+      for (let i = 0; i < mz; i++) {
+        const c = ang(mz, i + 0.5), w = TAU / mz * 0.3;
+        line(P(ra - 0.25, c), P(rb - h * 0.32, c), ra, rb);
+        add([P(rb - h * 0.32, c), P(rb - h * 0.42, c - w), P(rb - h * 0.04, c), P(rb - h * 0.42, c + w), P(rb - h * 0.32, c)], ra, rb);
+        for (const d of (TAU * ra / mz > h * 0.7 ? [0, 0.5] : TAU * ra / mz > h * 0.4 ? [0] : [])) for (const sg of [-1, 1]) line(P(ra - 0.25, c + sg * w * (0.45 + d * 0.5)), P(ra + h * (0.16 + d * 0.16), c), ra, rb);
+      }
+    } else if (z.type === 'feathers') {
+      for (let i = 0; i < mz; i++) {
+        const c = ang(mz, i + 0.5), w = TAU * (ra + h * 0.5) / mz * 0.36;
+        const base = P(ra + h * 0.06, c), tip = P(rb - h * 0.03, c);
+        const sides = [-1, 1].map(sg => {
+          const fr = frame(ra, c, 1, true);
+          return cubic(base, fr(sg * w * 1.1, h * 0.25), fr(sg * w * 0.9, h * 0.8), tip, 18);
+        });
+        for (const sd of sides) add(sd, ra, rb);
+        line(P(ra - 0.25, c), tip, ra, rb);
+        for (const sd of sides) for (const k of [5, 8, 11, 14]) {
+          const pt = sd[k], rq = Math.hypot(pt[0], pt[1]) - h * 0.1;
+          line(P(rq, c), pt, ra, rb);
+        }
+      }
+    } else if (z.type === 'pueblo') {
+      // stepped terraces rising from the inner circle, with smaller ones hanging between
+      const lv = [0.12, 0.3, 0.48, 0.66], hang = rnd() < 0.6, up = [];
+      for (let i = 0; i < mz; i++) {
+        const a0 = ang(mz, i), da = TAU / mz;
+        up.push(P(ra + h * lv[0], a0));
+        for (let q = 1; q < 4; q++) { const t = a0 + da * 0.1 * q; up.push(P(ra + h * lv[q - 1], t), P(ra + h * lv[q], t)); }
+        for (let q = 3; q >= 1; q--) { const t = a0 + da * (1 - 0.1 * q - 0.2); up.push(P(ra + h * lv[q], t), P(ra + h * lv[q - 1], t)); }
+      }
+      up.push(up[0]);
+      add(up, ra, rb);
+      if (hang) for (let i = 0; i < mz; i++) {
+        const a0 = ang(mz, i + 0.4), da = TAU / mz * 0.4, top = rb - h * 0.08, low = rb - h * 0.3;
+        add([P(rb + 0.25, a0), P(top, a0), P(top, a0 + da * 0.2), P(low, a0 + da * 0.2), P(low, a0 + da * 0.8), P(top, a0 + da * 0.8), P(top, a0 + da), P(rb + 0.25, a0 + da)], ra, rb);
+      }
+    } else if (z.type === 'lotus') {
+      // yantra lotus: overlapping pointed petals with an inner outline
+      const bulge = 0.16 + 0.08 * rnd();
+      for (let i = 0; i < mz; i++) {
+        petal(P(ra, ang(mz, i - 0.25)), P(ra, ang(mz, i + 1.25)), P(rb, ang(mz, i + 0.5)), bulge, ra, rb);
+        petal(P(ra, ang(mz, i + 0.2)), P(ra, ang(mz, i + 0.8)), P(ra + h * 0.62, ang(mz, i + 0.5)), bulge * 0.8, ra, rb);
+      }
+    } else if (z.type === 'gates') {
+      // square crenellation, like the gated wall around a yantra
+      const lo = ra + h * 0.22, hi = rb - h * 0.22, pts = [];
+      for (let i = 0; i < mz; i++) {
+        const a0 = ang(mz, i), am = ang(mz, i + 0.5), a1 = ang(mz, i + 1);
+        pts.push(...arcPts(lo, a0, am), ...arcPts(hi, am, a1));
+      }
+      const clean = [];
+      for (const pt of pts) { const l = clean[clean.length - 1]; if (!l || Math.hypot(l[0] - pt[0], l[1] - pt[1]) > 1e-6) clean.push(pt); }
+      clean.push(clean[0]);
+      add(clean, ra, rb);
+    } else if (z.type === 'kolam') {
+      // kolam: two looping lines weaving around a row of dots
+      const rm = (ra + rb) / 2, A = h * 0.3, K = mz * Math.max(32, Math.ceil(1024 / mz));
+      for (const sg of [1, -1]) {
+        const pts = [];
+        for (let j = 0; j <= K; j++) { const t = ang(K, j); pts.push(P(rm + sg * A * Math.sin(mz * (t - ang(mz, 0))), t)); }
+        add(pts, ra, rb);
+      }
+      for (let i = 0; i < 2 * mz; i++) {
+        const t = ang(2 * mz, i + 0.5), tn = ang(2 * mz, i);
+        add(circlePts(...P(rm, t), Math.min(h * 0.07, TAU * rm / mz * 0.07), t), ra, rb);
+        // outer dots sit beside each crossing, between the loops
+        for (const sg of [-1, 1]) add(circlePts(...P(rm + sg * h * 0.3, tn), Math.min(h * 0.04, TAU * rm / mz * 0.05), tn), ra, rb);
+      }
+    }
+  });
+
+  // drawn circles: zone boundaries, sampled on a grid shared by every motif
+  // circle resolution: a multiple of every motif's angle grid AND of n, so all n sectors are identical
+  const N = 32 * n * Math.max(1, Math.ceil(256 / (32 * n)));
+  const segs = [];
+  for (const st of strokes) for (let i = 1; i < st.length; i++) segs.push([st[i - 1][0], st[i - 1][1], st[i][0], st[i][1]]);
+  const drawn = radii.concat(extraCircles);
+  for (const r of drawn) {
+    for (let i = 0; i < N; i++) {
+      const p = polar(r, ang(N, i)), q = polar(r, ang(N, i + 1));
+      segs.push([p[0], p[1], q[0], q[1]]);
+    }
+  }
+  if (LINES_ONLY) return { strokes, circles: drawn, n, R };
+  const faces = traceFaces(buildArrangement(segs));
+  assignSymmetry(faces, n);
+  return { faces, strokes, circles: drawn, n, R };
+}
+
+/* ---------- Celtic knotwork ----------
+   Closed centre-lines (interlaced petals, plaits, ring chains) are turned into
+   ribbons. Crossings alternate over and under along every strand; where a
+   ribbon passes under, its edges stop just short of the ribbon on top and are
+   capped, which gives the woven look and keeps every piece a closed shape. */
+// outline of an open ribbon along centre-line C, with rounded ends (a closed loop)
+function ribbonOutline(C, ws) {
+  const n = C.length, L = [], R = [];
+  for (let j = 0; j < n; j++) {
+    const p = C[j], q = C[Math.max(0, j - 1)], u = C[Math.min(n - 1, j + 1)];
+    const dx = u[0] - q[0], dy = u[1] - q[1], l = Math.hypot(dx, dy) || 1;
+    const nx = -dy / l * ws / 2, ny = dx / l * ws / 2;
+    L.push([p[0] + nx, p[1] + ny]); R.push([p[0] - nx, p[1] - ny]);
+  }
+  const cap = (e, prev, side) => {
+    const ax = side[0] - e[0], ay = side[1] - e[1];
+    const tx = e[0] - prev[0], ty = e[1] - prev[1], tl = Math.hypot(tx, ty) || 1, out = [];
+    for (let j = 1; j < 8; j++) {
+      const a = Math.PI * j / 8;
+      out.push([e[0] + ax * Math.cos(a) + tx / tl * ws / 2 * Math.sin(a), e[1] + ay * Math.cos(a) + ty / tl * ws / 2 * Math.sin(a)]);
+    }
+    return out;
+  };
+  const endCap = cap(C[n - 1], C[n - 2], L[n - 1]);
+  const startCap = cap(C[0], C[1], R[0]);
+  return [...L, ...endCap, ...R.reverse(), ...startCap, L[0]];
+}
+function closedCurve(fn, steps) {
+  const pts = [];
+  for (let i = 0; i < steps; i++) pts.push(fn(i / steps * TAU));
+  return pts;
+}
+
+function weave(strands, w, gap, n = 1) {
+  // arc length along each strand
+  const info = strands.map(pts => {
+    const s = [0];
+    for (let i = 1; i <= pts.length; i++) {
+      const a = pts[i - 1], b = pts[i % pts.length];
+      s.push(s[i - 1] + Math.hypot(b[0] - a[0], b[1] - a[1]));
+    }
+    return { pts, s, len: s[pts.length], cross: [] };
+  });
+  // centre-line crossings (simple grid on segment boxes)
+  const segs = [];
+  info.forEach((st, k) => { for (let i = 0; i < st.pts.length; i++) segs.push([k, i]); });
+  const G = 64, cw = 1040 / G, cell = new Map();
+  const ci = v => Math.max(0, Math.min(G - 1, Math.floor((v + 520) / cw)));
+  const seg = ([k, i]) => { const p = info[k].pts; return [p[i], p[(i + 1) % p.length]]; };
+  segs.forEach((sg, idx) => {
+    const [a, b] = seg(sg);
+    for (let gx = ci(Math.min(a[0], b[0])); gx <= ci(Math.max(a[0], b[0])); gx++)
+      for (let gy = ci(Math.min(a[1], b[1])); gy <= ci(Math.max(a[1], b[1])); gy++) {
+        const key = gx * G + gy;
+        if (!cell.has(key)) cell.set(key, []);
+        cell.get(key).push(idx);
+      }
+  });
+  const crossings = [];
+  const seen = new Set();
+  for (const list of cell.values()) {
+    for (let x = 0; x < list.length; x++) for (let y = x + 1; y < list.length; y++) {
+      const A = segs[list[x]], B = segs[list[y]];
+      if (A[0] === B[0]) {
+        const L = info[A[0]].pts.length, d = Math.abs(A[1] - B[1]);
+        if (d <= 1 || d >= L - 1) continue;
+      }
+      const key = list[x] < list[y] ? list[x] + ':' + list[y] : list[y] + ':' + list[x];
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const [p, p2] = seg(A), [q, q2] = seg(B);
+      const rx = p2[0] - p[0], ry = p2[1] - p[1], sx = q2[0] - q[0], sy = q2[1] - q[1];
+      const den = rx * sy - ry * sx;
+      if (Math.abs(den) < 1e-12) continue;
+      const wx = q[0] - p[0], wy = q[1] - p[1];
+      const t = (wx * sy - wy * sx) / den, u = (wx * ry - wy * rx) / den;
+      const e = 1e-9;   // half-open with a nudge, so a crossing exactly on a sample point is counted once
+      if (t < -e || t >= 1 - e || u < -e || u >= 1 - e) continue;
+      const sinA = Math.abs(den) / (Math.hypot(rx, ry) * Math.hypot(sx, sy));
+      const c = { sinA, cosA: Math.sqrt(Math.max(0, 1 - sinA * sinA)), pass: [], pos: [p[0] + t * rx, p[1] + t * ry] };
+      for (const [sg, tt, dir] of [[A, t, [rx, ry]], [B, u, [sx, sy]]]) {
+        const st = info[sg[0]];
+        const sPos = st.s[sg[1]] + tt * (st.s[sg[1] + 1] - st.s[sg[1]]);
+        const pass = { strand: sg[0], s: sPos, c, dir };
+        st.cross.push(pass); c.pass.push(pass);
+      }
+      crossings.push(c);
+    }
+  }
+  // alternate over/under along each strand; choose each strand's starting phase consistently
+  info.forEach(st => { st.cross.sort((a, b) => a.s - b.s); st.cross.forEach((p, i) => p.idx = i); });
+  const phase = info.map(() => -1);
+  const isOver = p => (p.idx + phase[p.strand]) % 2 === 0;
+  // which way a line leans against the radius at its position: a rotation-invariant tie-breaker
+  const lean = (p, pos) => {
+    const ra = Math.atan2(pos[1], pos[0]);
+    let a = Math.atan2(p.dir[1], p.dir[0]) - ra;
+    a = ((a % Math.PI) + Math.PI) % Math.PI;          // undirected line angle relative to the radius
+    return a < Math.PI / 2 ? 1 : -1;
+  };
+  for (let k0 = 0; k0 < info.length; k0++) {
+    if (phase[k0] >= 0) continue;
+    phase[k0] = 0;
+    const queue = [k0], comp = [k0];
+    // after solving this connected group, flip it if needed so every rotated copy weaves the same way
+    const settle = () => {
+      let best = null, bk = Infinity;
+      for (const k of comp) for (const p of info[k].cross) {
+        const pos = p.c.pos, r = Math.hypot(pos[0], pos[1]);
+        const th = ((Math.atan2(pos[1], pos[0]) % (TAU / n)) + TAU / n) % (TAU / n);
+        const key = Math.round(r * 10) * 1e6 + Math.round(th * 1e4);
+        if (key < bk) { bk = key; best = p; }
+      }
+      if (!best) return;
+      const other = best.c.pass[0] === best ? best.c.pass[1] : best.c.pass[0];
+      const wantOver = lean(best, best.c.pos) > lean(other, best.c.pos) ? best : other;
+      if (!isOver(wantOver) && comp.includes(wantOver.strand) && comp.includes(other.strand)) for (const k of comp) phase[k] ^= 1;
+    };
+    while (queue.length || (settle(), false)) {
+      const k = queue.shift();
+      for (const p of info[k].cross) {
+        const o = p.c.pass[0] === p ? p.c.pass[1] : p.c.pass[0];
+        if (phase[o.strand] < 0) {
+          // over(p) = (p.idx + phase[k]) even; o must be the opposite
+          const overP = (p.idx + phase[k]) % 2 === 0;
+          phase[o.strand] = ((o.idx % 2 === 0) === overP) ? 1 : 0;
+          queue.push(o.strand); comp.push(o.strand);
+        }
+      }
+    }
+  }
+  // offset edges of every strand: the ribbon itself (±w/2) and its clearance outline (±(w/2+gap))
+  const edges = info.map(st => {
+    const n = st.pts.length, L = [], R = [], OL = [], OR = [];
+    for (let i = 0; i < n; i++) {
+      const a = st.pts[(i - 1 + n) % n], b = st.pts[(i + 1) % n], p = st.pts[i];
+      const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy);
+      const ux = -dy / l, uy = dx / l, h1 = w / 2, h2 = w / 2 + gap;
+      L.push([p[0] + ux * h1, p[1] + uy * h1]); R.push([p[0] - ux * h1, p[1] - uy * h1]);
+      OL.push([p[0] + ux * h2, p[1] + uy * h2]); OR.push([p[0] - ux * h2, p[1] - uy * h2]);
+    }
+    return { L, R, OL, OR };
+  });
+  const cyc = (st, s, s0) => { let d = s - s0; d -= Math.round(d / st.len) * st.len; return d; };
+  const near = (st, s0, rad) => { const r = []; for (let i = 0; i < st.pts.length; i++) if (Math.abs(cyc(st, st.s[i], s0)) < rad || Math.abs(cyc(st, st.s[i + 1], s0)) < rad) r.push(i); return r; };
+  const segX = (p, p2, q, q2) => {
+    const rx = p2[0] - p[0], ry = p2[1] - p[1], sx = q2[0] - q[0], sy = q2[1] - q[1], den = rx * sy - ry * sx;
+    if (Math.abs(den) < 1e-12) return null;
+    const wx = q[0] - p[0], wy = q[1] - p[1], t = (wx * sy - wy * sx) / den, u = (wx * ry - wy * rx) / den;
+    return t >= 0 && t <= 1 && u >= 0 && u <= 1 ? t : null;
+  };
+  const out = [];
+  info.forEach((st, k) => {
+    const n = st.pts.length, { L, R } = edges[k];
+    // suppressed intervals where this strand runs underneath. Each edge stops where it meets the
+    // clearance outline of the strand on top, so the cut end runs parallel to that strand.
+    const cuts = [];
+    for (const p of st.cross) {
+      if ((p.idx + phase[k]) % 2 === 0) continue;     // this pass is on top
+      const d = Math.min((w / 2 + gap) / p.c.sinA + (w / 2) * p.c.cosA / p.c.sinA, w * 2.5);   // cap: a grazing crossing must not erase a strand
+      const o = p.c.pass[0] === p ? p.c.pass[1] : p.c.pass[0], ost = info[o.strand], oe = edges[o.strand];
+      const mine = near(st, p.s, d * 1.6 + w), theirs = near(ost, o.s, d * 1.6 + 2 * w);
+      const ends = [L, R].map(arr => {
+        let lo = null, hi = null;
+        for (const i of mine) for (const B of [oe.OL, oe.OR]) for (const j of theirs) {
+          const t = segX(arr[i], arr[(i + 1) % n], B[j], B[(j + 1) % B.length]);
+          if (t === null) continue;
+          const ds = cyc(st, st.s[i] + t * (st.s[i + 1] - st.s[i]), p.s);
+          if (Math.abs(ds) > d * 1.6) continue;
+          if (ds < 0 && (lo === null || ds > lo)) lo = ds;
+          if (ds > 0 && (hi === null || ds < hi)) hi = ds;
+        }
+        return [p.s + (lo === null ? -d : lo), p.s + (hi === null ? d : hi)];
+      });
+      cuts.push({ L: ends[0], R: ends[1], c: [Math.min(ends[0][0], ends[1][0]), Math.max(ends[0][1], ends[1][1])] });
+    }
+    const at = (arr, s) => {
+      s = ((s % st.len) + st.len) % st.len;
+      let i = 0;
+      while (i < n - 1 && st.s[i + 1] <= s) i++;
+      const t = (s - st.s[i]) / (st.s[i + 1] - st.s[i]);
+      const a = arr[i], b = arr[(i + 1) % n];
+      return [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])];
+    };
+    if (!cuts.length) {
+      out.push([...L, L[0]], [...R, R[0]]);
+      return;
+    }
+    // merge overlapping cuts (cyclic): unwrap starting at the first cut's end
+    cuts.sort((a, b) => a.c[0] - b.c[0]);
+    const merged = [];
+    const join = (m, c) => { for (const f of ['c', 'L', 'R']) { m[f][0] = Math.min(m[f][0], c[f][0]); m[f][1] = Math.max(m[f][1], c[f][1]); } };
+    const shift = (c, by) => ({ c: c.c.map(v => v + by), L: c.L.map(v => v + by), R: c.R.map(v => v + by) });
+    for (const c of cuts) {
+      const last = merged[merged.length - 1];
+      if (last && c.c[0] <= last.c[1]) join(last, c); else merged.push(shift(c, 0));
+    }
+    if (merged.length > 1 && merged[merged.length - 1].c[1] - st.len >= merged[0].c[0]) {
+      const last = merged.pop();
+      join(merged[0], shift(last, -st.len));
+    }
+    for (let i = 0; i < merged.length; i++) {
+      const wrap = i + 1 === merged.length ? st.len : 0, nx = merged[(i + 1) % merged.length];
+      if (nx.c[0] + wrap - merged[i].c[1] < 1e-6) continue;
+      const fr = {}, to = {};
+      [[L, 'L'], [R, 'R']].forEach(([arr, f]) => {
+        const from = merged[i][f][1], till = nx[f][0] + wrap;
+        fr[f] = at(arr, from); to[f] = at(arr, till);
+        const run = [fr[f]];
+        for (let j = 0; j < 2 * n; j++) {
+          const sj = st.s[j % n] + Math.floor(j / n) * st.len;
+          if (sj > from && sj < till) run.push(arr[j % n]);
+        }
+        run.push(to[f]);
+        out.push(run);
+      });
+      out.push([fr.L, fr.R], [to.L, to.R]);   // ends, lying along the strand on top
+    }
+  });
+  return out;
+}
+
+function generateCeltic(n, complexity, seed, opts = {}) {
+  // Knot panels built the traditional way: a grid of cells (here a polar grid),
+  // a crossing at the middle of every cell edge, strands running diagonally from
+  // crossing to crossing, and "breaks" on some edges where strands bounce back
+  // instead of crossing. Breaks are mirrored and repeated n times.
+  const R = 500;
+  const rnd = makeRng(seed * 7 + n * 1013 + 53);
+  const twist = rnd() < 0.5 ? 0 : 0.5;
+  const ang = (cnt, i) => (i / cnt + twist / n) * TAU;
+  // opts.fit = [r0, r1]: lay the panels out inside that ring only (used by mix and match)
+  const fit = opts.fit, hasCentre = !fit || fit[0] < 1;
+  let K = 2 + Math.round(complexity * 0.6);              // rows of cells: 3..8
+  if (fit) K = Math.max(2, Math.round(K * (fit[1] - fit[0]) / R * 1.25));
+  // split rows into concentric panels
+  const panels = [];
+  let left = K;
+  while (left > 0) {
+    let rows = left <= 3 ? left : 2 + Math.floor(rnd() * 2);
+    if (!panels.length) rows = Math.min(rows, 2);          // the innermost ring stays slim
+    if (left - rows === 1 && rnd() < 0.5) rows = left;    // avoid a lonely single row unless chosen
+    panels.push(rows); left -= rows;
+  }
+  const hubVertex = false;    // every panel is a ring; the centre is a medallion
+  const border = fit ? 0 : R * 0.03, Rout = fit ? fit[1] : R, rStart = hasCentre ? 0 : fit[0];
+  const P = panels.length;
+  const c0 = hasCentre ? 2.9 : 0;
+  const gapF = 0.3;
+  const dr = (Rout - border - rStart) / (K + c0 + (P - 1) * gapF + (fit ? 0 : 0.15));
+  const w = dr * 0.24, gap = w * 0.38;
+  const circles = fit ? [] : [R, R - border * 0.6];
+  const strands = [], strokesExtra = [];
+  let r = rStart + c0 * dr;
+  let prevM = n;
+
+  // one panel may hold a chain of linked spirals or a frieze of knotwork birds instead of a knot grid
+  const special = { panel: -1, kind: null };
+  {
+    const mrnd = makeRng(seed * 31 + n * 17 + 3), pick = mrnd();
+    const ok = panels.map((rows, i) => rows >= 2 ? i : -1).filter(i => i >= 0);
+    if (ok.length && pick < 0.6) { special.panel = ok[ok.length - 1 - Math.floor(mrnd() * Math.min(2, ok.length))]; special.kind = pick < 0.3 ? 'spirals' : 'birds'; }
+    // birds need a deep enough panel to read as birds
+    if (special.kind === 'birds' && panels[special.panel] * dr < 105 && !opts.force && !CELTIC_FORCE) special.kind = 'spirals';
+    if (opts.force || CELTIC_FORCE) { special.kind = opts.force || CELTIC_FORCE; if (special.panel < 0) special.panel = ok.length ? ok[ok.length - 1] : -1; }
+  }
+  // running double spirals: each S-shaped ribbon uncoils from one spiral centre and coils into the next
+  function spiralBand(ra, rb) {
+    // Each spiral has two interleaved arms. An arm keeps winding (or unwinds) until its
+    // direction points exactly at the matching arm of the next spiral; the two are then
+    // joined by a straight piece, so the line runs through with no change of slope.
+    const h = rb - ra, rm = (ra + rb) / 2;
+    const M0 = n * Math.max(1, Math.ceil(TAU * rm / (h * 1.05) / n));
+    const plans = [];
+    for (let k = 0; k < 4; k++) for (const f of [0.4, 0.34, 0.29]) for (const wsF of [0.85, 0.7]) plans.push([M0 + k * n, f, wsF]);
+    // too crowded: fewer, more widely spaced spirals at full ribbon width
+    for (const Mx of [M0 - n, M0 - 2 * n]) if (Mx >= n) for (const f of [0.34, 0.29, 0.25]) for (const wsF of [0.85, 0.7]) plans.push([Mx, f, wsF]);
+    for (const f of [0.25, 0.22]) for (const wsF of [0.85, 0.7]) plans.push([M0, f, wsF]);
+    // tight rings (the centre) fall back to larger spirals and thinner ribbons before giving up on clearance
+    for (const f of [0.44, 0.4]) for (const wsF of [0.55, 0.45, 0.36]) plans.push([M0, f, wsF]);
+    let fallback = null;
+    for (const [M, frac, wsF] of plans) {
+      const ws = w * wsF;
+      const rho = Math.min(h * 0.42, TAU * rm / M * frac), r0 = ws * 0.95;
+      const T = Math.max(0.75, Math.min(2.2, (rho - r0) / (2 * 2.1 * ws)));
+      if (rho < r0 * 2.5) continue;
+      const centres = [];
+      for (let i = 0; i < M; i++) centres.push(polar(rm, ang(M, i)));
+      const pt = (i, phase, t) => {
+        const [cx, cy] = centres[i], rad = r0 + (rho - r0) * t, th = ang(M, i) + phase - T * TAU * (1 - t);
+        return [cx + rad * Math.cos(th), cy + rad * Math.sin(th)];
+      };
+      const tan = (i, phase, t) => { const a = pt(i, phase, t - 1e-4), b = pt(i, phase, t + 1e-4); return [b[0] - a[0], b[1] - a[1]]; };
+      // parameter t at which the arm heads straight for the target point
+      const aim = (i, phase, target) => {
+        const f = t => { const p = pt(i, phase, t), d = tan(i, phase, t); return d[0] * (target[1] - p[1]) - d[1] * (target[0] - p[0]); };
+        const ahead = t => { const p = pt(i, phase, t), d = tan(i, phase, t); return d[0] * (target[0] - p[0]) + d[1] * (target[1] - p[1]) > 0; };
+        let best = null;
+        for (let t = 0.55; t < 1.6; t += 0.005) {
+          if (f(t) * f(t + 0.005) <= 0 && ahead(t)) {
+            let lo = t, hi = t + 0.005;
+            for (let k = 0; k < 40; k++) { const mid = (lo + hi) / 2; if (f(lo) * f(mid) <= 0) hi = mid; else lo = mid; }
+            const tt = (lo + hi) / 2;
+            if (!best || Math.abs(tt - 1) < Math.abs(best - 1)) best = tt;
+          }
+        }
+        return best;
+      };
+      const armPts = (i, phase, t1) => {
+        const steps = Math.ceil(T * t1 * TAU * rho / 2.5) + 8, out = [];
+        for (let k = 0; k <= steps; k++) out.push(pt(i, phase, t1 * k / steps));
+        return out;
+      };
+      // every spiral is the same shape turned, so solve one join and rotate it round the ring
+      let t1 = 1, t2 = 1, ok = true;
+      for (let it = 0; it < 12; it++) {
+        const a1 = aim(0, 0, pt(1, Math.PI, t2)); if (a1 === null) { ok = false; break; }
+        const a2 = aim(1, Math.PI, pt(0, 0, a1)); if (a2 === null) { ok = false; break; }
+        const done = Math.abs(a1 - t1) < 1e-7 && Math.abs(a2 - t2) < 1e-7;
+        t1 = a1; t2 = a2; if (done) break;
+      }
+      if (!ok) continue;
+      const out = armPts(0, 0, t1), inn = armPts(1, Math.PI, t2).reverse();
+      const P1 = out[out.length - 1], P2 = inn[0], L = Math.hypot(P2[0] - P1[0], P2[1] - P1[1]);
+      const seg = [];
+      for (let k = 1, K = Math.max(2, Math.ceil(L / 2.5)); k < K; k++) seg.push([P1[0] + (P2[0] - P1[0]) * k / K, P1[1] + (P2[1] - P1[1]) * k / K]);
+      const C0 = out.concat(seg, inn), R0 = ribbonOutline(C0, ws);
+      const rot = (P, a) => { const c = Math.cos(a), s2 = Math.sin(a); return P.map(([x, y]) => [x * c - y * s2, x * s2 + y * c]); };
+      const pieces = [], lines = [];
+      for (let i = 0; i < M; i++) { const a = ang(M, i) - ang(M, 0); lines.push(rot(C0, a)); pieces.push(rot(R0, a)); }
+      const fits = pieces.every(pc => pc.every(([x, y]) => { const r = Math.hypot(x, y); return r > ra + 0.5 && r < rb - 0.5; }));
+      // ribbons must never touch: centre-lines stay well apart, except along the same stretch of line
+      const minGap = ws * 1.7, cell = minGap, grid = new Map();
+      lines.forEach((C, pi) => {
+        let sAcc = 0;
+        C.forEach((p, k) => {
+          if (k) sAcc += Math.hypot(p[0] - C[k - 1][0], p[1] - C[k - 1][1]);
+          const key = Math.floor(p[0] / cell) + ',' + Math.floor(p[1] / cell);
+          if (!grid.has(key)) grid.set(key, []);
+          grid.get(key).push([p[0], p[1], pi, sAcc]);
+        });
+      });
+      let clear = true;
+      for (const [key, list] of grid) {
+        const [gx, gy] = key.split(',').map(Number);
+        for (const a of list) {
+          for (let ox = -1; ox <= 1 && clear; ox++) for (let oy = -1; oy <= 1 && clear; oy++) for (const b of grid.get((gx + ox) + ',' + (gy + oy)) || []) {
+            if (b === a) continue;
+            if (b[2] === a[2] && Math.abs(b[3] - a[3]) < minGap * 2.2) continue;
+            if (Math.hypot(a[0] - b[0], a[1] - b[1]) < minGap) { clear = false; break; }
+          }
+          if (!clear) break;
+        }
+        if (!clear) break;
+      }
+      if (fits && clear) { strokesExtra.push(...pieces); return; }
+      if (fits && !fallback) fallback = pieces;
+    }
+    if (fallback) strokesExtra.push(...fallback);
+  }
+  // knotwork birds: each bird's tail plume loops back through the neck of the bird behind it
+  function birdBand(ra, rb) {
+    const h = rb - ra, rm = (ra + rb) / 2;
+    const M = n * Math.max(1, Math.ceil(TAU * rm / (h * 1.3) / n));
+    const spline = (pts, per) => {           // closed Catmull-Rom curve through pts
+      const out = [], k = pts.length;
+      for (let i = 0; i < k; i++) {
+        const p0 = pts[(i - 1 + k) % k], p1 = pts[i], p2 = pts[(i + 1) % k], p3 = pts[(i + 2) % k];
+        for (let j = 0; j < per; j++) {
+          const t = j / per, t2 = t * t, t3 = t2 * t;
+          out.push([0, 1].map(c => 0.5 * (2 * p1[c] + (-p0[c] + p2[c]) * t + (2 * p0[c] - 5 * p1[c] + 4 * p2[c] - p3[c]) * t2 + (-p0[c] + 3 * p1[c] - 3 * p2[c] + p3[c]) * t3)));
+        }
+      }
+      return out;
+    };
+    const BODY = [[-0.55, 0.44], [-0.3, 0.55], [0, 0.57], [0.17, 0.63], [0.19, 0.8], [0.29, 0.91], [0.42, 0.89], [0.58, 0.83],
+                  [0.43, 0.78], [0.33, 0.72], [0.31, 0.58], [0.33, 0.42], [0.22, 0.27], [0, 0.21], [-0.3, 0.27]];
+    const WING = [[-0.27, 0.43], [-0.05, 0.48], [0.1, 0.42], [-0.04, 0.35]];
+    const TAIL = [[-0.45, 0.47], [-0.62, 0.22], [-0.92, 0.1], [-1.1, 0.33], [-0.88, 0.58], [-0.62, 0.5]];
+    const birds = [];
+    for (let i = 0; i < M; i++) {
+      const a0 = ang(M, i), da = TAU / M;
+      const map = ([x, y]) => polar(ra + y * h, a0 + x * da);
+      for (const [shape, per] of [[BODY, 12], [WING, 8], [TAIL, 12]]) birds.push(spline(shape, per).map(map));
+      const e = map([0.335, 0.83]), eh = Math.max(1.2, h * 0.025);
+      strokesExtra.push(circlePts(e[0], e[1], eh, a0));
+    }
+    // birds get their own, finer ribbon
+    const wb = Math.min(w, h * 0.06);
+    strokesExtra.push(...weave(birds, wb, wb * 0.4, n));
+  }
+
+  panels.forEach((rows, p) => {
+    const rr = [];
+    for (let i = 0; i <= rows; i++) rr.push(r + i * dr);
+    const rMid = (rr[0] + rr[rows]) / 2;
+    // as many spokes as possible while the innermost cells stay at least one row wide
+    // an even number of cells per symmetry sector keeps the over/under pattern identical in every sector
+    let m = 2 * n;
+    while (TAU * rMid / m > 1.4 * dr) m *= 2;
+    if (TAU * rr[0] / m < 0.62 * dr && m > 2 * n) m /= 2;    // innermost cells must not get too narrow
+    prevM = m;
+    const q = m / n;
+    circles.push(rr[rows] + 0.0);
+    circles.push(rr[0]);
+    if (p === special.panel && special.kind === 'spirals') { spiralBand(rr[0], rr[rows]); r = rr[rows] + gapF * dr; return; }
+    if (p === special.panel && special.kind === 'birds') { birdBand(rr[0], rr[rows]); r = rr[rows] + gapF * dr; return; }
+
+    // vertices
+    const V = (i, j) => polar(rr[i], ang(m, ((j % m) + m) % m));
+    const vid = (i, j) => i * m + (((j % m) + m) % m);
+    const C = -1;
+    const vpos = id => id === C ? [0, 0] : V(Math.floor(id / m), id % m);
+    // edges
+    const edges = new Map();
+    const edge = (key, a, b, arcR) => {
+      if (!edges.has(key)) {
+        const pa = vpos(a), pb = vpos(b);
+        let mid;
+        if (arcR) { const am = Math.atan2(pa[1] + pb[1], pa[0] + pb[0]); mid = polar(arcR, am); }
+        else mid = [(pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2];
+        edges.set(key, { key, a, b, mid, len: Math.hypot(pb[0] - pa[0], pb[1] - pa[1]), faces: [], brk: false });
+      }
+      return edges.get(key);
+    };
+    const Er = (i, j) => edge('r' + i + ',' + (((j % m) + m) % m), vid(i, j), vid(i + 1, j));
+    const Ec = (i, j) => edge('c' + i + ',' + (((j % m) + m) % m), vid(i, j), vid(i, j + 1), rr[i]);
+    const Es = j => edge('s' + (((j % m) + m) % m), C, vid(0, j));
+    // faces: cyclic edge lists; corner t sits between edges t and t+1
+    const faces = [];
+    const face = (list, cen) => { const f = { edges: list, cen }; list.forEach(e => e.faces.push(f)); faces.push(f); };
+    for (let i = 0; i < rows; i++) for (let j = 0; j < m; j++) {
+      face([Ec(i, j), Er(i, j + 1), Ec(i + 1, j), Er(i, j)], polar((rr[i] + rr[i + 1]) / 2, ang(m, j + 0.5)));
+    }
+    // breaks: panel rims always; inside, a mirrored pattern repeated around
+    for (let j = 0; j < m; j++) { Ec(rows, j).brk = true; Ec(0, j).brk = true; }
+    // at most one mirrored break class per row/ring, so panels stay woven rather than falling apart
+    if (q >= 4) for (let i = 0; i < rows; i++) {
+      if (rows > 1 && rnd() < 0.55) {
+        const cls = Math.floor(rnd() * (Math.floor(q / 2) + 1));
+        for (let j = 0; j < m; j++) { const jr = j % q; if (Math.min(jr, (q - jr) % q) === cls) Er(i, j).brk = true; }
+      }
+      if (i > 0 && q >= 8 && rnd() < 0.4) {
+        const cls = Math.floor(rnd() * Math.ceil(q / 2));
+        for (let j = 0; j < m; j++) { const jc = j % q; if (Math.min(jc, q - 1 - jc) === cls) Ec(i, j).brk = true; }
+      }
+    }
+
+    // pieces: (face, corner t) joins edge t and edge t+1 around their shared vertex
+    const shared = (e1, e2) => (e1.a === e2.a || e1.a === e2.b) ? e1.a : e1.b;
+    const endInfo = (pc, end) => {
+      const f = pc.f, e = end === 0 ? pc.e1 : pc.e2, v = pc.v;
+      const M = e.mid, pv = vpos(v);
+      let ux = pv[0] - M[0], uy = pv[1] - M[1]; const ul = Math.hypot(ux, uy); ux /= ul; uy /= ul;
+      let nx = -uy, ny = ux;
+      if ((f.cen[0] - M[0]) * nx + (f.cen[1] - M[1]) * ny < 0) { nx = -nx; ny = -ny; }
+      if (e.brk) {
+        const d = Math.min(e.len * 0.32, dr * 0.34);
+        return { pt: [M[0] + nx * d, M[1] + ny * d], t: [ux, uy] };
+      }
+      // through a crossing: follow the line joining this piece's far end and its partner's far end
+      const far = (q2, en) => (en === 0 ? q2.e2 : q2.e1).mid;
+      const nx2 = link(pc, end);
+      if (nx2) {
+        const a1 = far(pc, end), b1 = far(nx2.pc, nx2.end);
+        let tx = (a1[0] - M[0]) / Math.hypot(a1[0] - M[0], a1[1] - M[1]) - (b1[0] - M[0]) / Math.hypot(b1[0] - M[0], b1[1] - M[1]);
+        let ty = (a1[1] - M[1]) / Math.hypot(a1[0] - M[0], a1[1] - M[1]) - (b1[1] - M[1]) / Math.hypot(b1[0] - M[0], b1[1] - M[1]);
+        const tl2 = Math.hypot(tx, ty);
+        if (tl2 > 1e-6) return { pt: M, t: [tx / tl2, ty / tl2] };
+      }
+      const tl = Math.SQRT1_2;
+      return { pt: M, t: [(ux + nx) * tl, (uy + ny) * tl] };
+    };
+    const pieces = [];
+    const byEnd = new Map();     // edge key + face index + vertex -> piece end
+    faces.forEach((f, fi) => {
+      const k = f.edges.length;
+      for (let t = 0; t < k; t++) {
+        const e1 = f.edges[t], e2 = f.edges[(t + 1) % k], v = shared(e1, e2);
+        const pc = { f, fi, e1, e2, v, used: false };
+        pieces.push(pc);
+        byEnd.set(e1.key + '|' + fi + '|' + v, { pc, end: 0 });
+        byEnd.set(e2.key + '|' + fi + '|' + v, { pc, end: 1 });
+      }
+    });
+    const fidx = f => faces.indexOf(f);
+    const other = (e, v) => e.a === v ? e.b : e.a;
+    const link = (pc, end) => {
+      const e = end === 0 ? pc.e1 : pc.e2, v = pc.v;
+      if (e.brk) return byEnd.get(e.key + '|' + pc.fi + '|' + other(e, v));
+      const f2 = e.faces.find(g => g !== pc.f);
+      if (!f2) return byEnd.get(e.key + '|' + pc.fi + '|' + other(e, v));
+      return byEnd.get(e.key + '|' + fidx(f2) + '|' + other(e, v));
+    };
+    const pieceCurve = (pc, fromEnd) => {
+      const A = endInfo(pc, fromEnd);
+      const B = endInfo(pc, 1 - fromEnd);
+      const L = Math.hypot(B.pt[0] - A.pt[0], B.pt[1] - A.pt[1]) * 0.45;
+      const steps = Math.max(8, Math.ceil(L * 2.2 / 3.5));
+      return cubic(A.pt, [A.pt[0] + A.t[0] * L, A.pt[1] + A.t[1] * L], [B.pt[0] + B.t[0] * L, B.pt[1] + B.t[1] * L], B.pt, steps);
+    };
+    for (const start of pieces) {
+      if (start.used) continue;
+      const loop = [];
+      let pc = start, from = 0, guard = 0;
+      while (!pc.used && guard++ < 100000) {
+        pc.used = true;
+        const pts = pieceCurve(pc, from);
+        loop.push(...pts.slice(0, -1));
+        const nx = link(pc, 1 - from);
+        if (!nx) break;
+        pc = nx.pc; from = nx.end;
+      }
+      if (loop.length > 3) strands.push(loop);
+    }
+    r = rr[rows] + gapF * dr;
+  });
+  if (hasCentre) {
+    // centre: a woven star knot (a trefoil when n = 3), a spiral whirl, or a ring of linked circles
+    const Rm = c0 * dr;
+    const crnd = makeRng(seed * 13 + n * 7 + 5);
+    const pick = crnd();
+    const kind = n <= 10 ? (pick < 0.37 ? 'knot' : pick < 0.74 ? 'spiral' : 'rings') : (pick < 0.6 ? 'knot' : 'rings');
+    // star knots: s interlaced strands, each r = R0 + R1 cos(m t / d) over d turns
+    // (m = n / s lobes, m and d coprime); s = 2, m = 3 gives two interlaced trefoils
+    const gcd = (x, y) => y ? gcd(y, x % y) : x;
+    const knot = (rIn, rOut) => {
+      if (n % 3 === 0) {
+        // looped rosette: z = A e^(it) + B e^(-i(n-1)t), one strand with n interlaced loops
+        const B = rOut * 0.6 / 1.6, A = rOut - B, a0 = ang(n, 0);
+        strands.push(closedCurve(t => [A * Math.cos(t + a0) + B * Math.cos(-(n - 1) * t + a0), A * Math.sin(t + a0) + B * Math.sin(-(n - 1) * t + a0)], n * Math.ceil(TAU * rOut * 2.2 / 1.6 / n)));
+        return;
+      }
+      let s = 0, d = 2;
+      for (let t = 1; t <= n / 3 && !s; t++) if (n % t === 0 && (n / t) % 2 === 1) s = t;
+      if (!s) { s = 1; d = 2; while (gcd(n, d) !== 1) d++; }
+      const m = n / s, k = m / d;
+      // the inner tips of r = R0 + R1 cos(k t) bend with radius rIn^2 / (R1 k^2 - rIn); keep that
+      // well above half the ribbon width so the ribbon's inner edge never folds back on itself
+      const tip = x => { const c = (rOut - x) / 2 * k * k - x; return c <= 0 ? Infinity : x * x / c; };
+      while (rIn < rOut * 0.75 && tip(rIn) < w * 0.85) rIn += rOut * 0.005;
+      const R0 = (rOut + rIn) / 2, R1 = (rOut - rIn) / 2;
+      const steps = Math.ceil(TAU * d * R0 / 1.6 / m) * m;
+      for (let j = 0; j < s; j++) {
+        const a0 = ang(n, j) + Math.PI / m;
+        strands.push(closedCurve(tt => {
+          const t = tt * d, rad = R0 + R1 * Math.cos(k * t);
+          return [rad * Math.cos(t + a0), rad * Math.sin(t + a0)];
+        }, steps));
+      }
+    };
+    if (kind === 'knot') {
+      knot((Rm - dr * 0.5) * 0.35, Rm - dr * 0.5);
+    } else if (kind === 'spiral') {
+      // a ring of linked double spirals around a plain hub, like the running spiral border
+      const hub = dr * (0.5 + 0.03 * n);
+      circles.push(hub);
+      spiralBand(hub, Rm - dr * 0.45);
+    } else {
+      const room = Rm - dr * 0.45;
+      const rc = room / (1 + Math.SQRT2 * Math.sin(Math.PI / n));
+      const rho = 2 * rc * Math.sin(Math.PI / n) / Math.SQRT2;
+      for (let i = 0; i < n; i++) {
+        const a0 = ang(n, i), [cx, cy] = polar(rc, a0);
+        strands.push(closedCurve(tt => [cx + rho * Math.cos(tt + a0 + 0.37), cy + rho * Math.sin(tt + a0 + 0.37)], Math.max(48, Math.ceil(TAU * rho / 2))));
+      }
+    }
+  }
+
+  const strokes = weave(strands, w, gap, n).concat(strokesExtra);
+  const N = n * Math.ceil(512 / n);
+  const segs = [];
+  for (const st of strokes) for (let i = 1; i < st.length; i++) segs.push([st[i - 1][0], st[i - 1][1], st[i][0], st[i][1]]);
+  for (const rad of circles) for (let i = 0; i < N; i++) {
+    const p1 = polar(rad, i * TAU / N), p2 = polar(rad, (i + 1) * TAU / N);
+    segs.push([p1[0], p1[1], p2[0], p2[1]]);
+  }
+  if (LINES_ONLY) return { strokes, circles, n, R };
+  const faces = traceFaces(buildArrangement(segs));
+  assignSymmetry(faces, n);
+  return { faces, strokes, circles, n, R };
+}
+
+/* ---------- mix and match: a different style in each ring ----------
+   Each style draws its full design; the centre, middle and outer rings each keep
+   only their own part, separated by a narrow double-line border. */
+let LINES_ONLY = false;
+let CELTIC_FORCE = null;    // testing aid: ?motif=spirals or birds
+const MIX_STYLES = ['geometric', 'mixed', 'floral', 'amish', 'celtic', 'deco', 'rose', 'kamon', 'southwest', 'yantra'];
+const DEFAULT_MIX = ['celtic', 'geometric', 'deco'];
+function clipToAnnulus(pts, r0, r1) {
+  const out = [];
+  let run = null;
+  const flush = () => { if (run && run.length > 1) out.push(run); run = null; };
+  const rad = p => Math.hypot(p[0], p[1]);
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i];
+    const dx = b[0] - a[0], dy = b[1] - a[1];
+    const A = dx * dx + dy * dy;
+    if (A < 1e-12) continue;
+    const ts = [0, 1];
+    for (const r of [r0, r1]) {
+      if (r <= 0) continue;
+      const B = 2 * (a[0] * dx + a[1] * dy), C = a[0] * a[0] + a[1] * a[1] - r * r, D = B * B - 4 * A * C;
+      if (D <= 0) continue;
+      for (const t of [(-B - Math.sqrt(D)) / (2 * A), (-B + Math.sqrt(D)) / (2 * A)]) if (t > 1e-9 && t < 1 - 1e-9) ts.push(t);
+    }
+    ts.sort((x, y) => x - y);
+    for (let j = 1; j < ts.length; j++) {
+      const t0 = ts[j - 1], t1 = ts[j];
+      if (t1 - t0 < 1e-9) continue;
+      const tm = (t0 + t1) / 2, m = [a[0] + dx * tm, a[1] + dy * tm], rm = rad(m);
+      const p0 = [a[0] + dx * t0, a[1] + dy * t0], p1 = [a[0] + dx * t1, a[1] + dy * t1];
+      const inside = rm >= r0 && rm <= r1;
+      // drop lines that hug a border circle; they would only make slivers
+      const hug = [r0, r1].some(r => r > 0 && Math.abs(rad(p0) - r) < 2.5 && Math.abs(rad(p1) - r) < 2.5);
+      if (!inside || hug) { flush(); continue; }
+      if (!run) run = [p0];
+      run.push(p1);
+    }
+  }
+  flush();
+  return out;
+}
+function generateMix(n, complexity, seed, mix) {
+  const R = 500, gapW = 9;
+  const b1 = R * 0.36, b2 = R * 0.68;
+  const bands = [[0, b1 - gapW], [b1, b2 - gapW], [b2, R]];
+  const strokes = [], circles = [b1 - gapW, b1, b2 - gapW, b2, R];
+  LINES_ONLY = true;
+  try {
+    bands.forEach(([r0, r1], k) => {
+      const g = mix[k] === 'celtic' ? generateCeltic(n, complexity, seed + k * 7919, { fit: [r0, r1] }) : generate(n, complexity, seed + k * 7919, mix[k]);
+      for (const st of g.strokes) strokes.push(...clipToAnnulus(st, r0, r1));
+      for (const r of g.circles) if (r > r0 + 3 && r < r1 - 3) circles.push(r);
+    });
+  } finally { LINES_ONLY = false; }
+  const N = n * Math.ceil(512 / n);
+  const segs = [];
+  for (const st of strokes) for (let i = 1; i < st.length; i++) segs.push([st[i - 1][0], st[i - 1][1], st[i][0], st[i][1]]);
+  for (const rad of circles) for (let i = 0; i < N; i++) {
+    const p1 = polar(rad, i * TAU / N), p2 = polar(rad, (i + 1) * TAU / N);
+    segs.push([p1[0], p1[1], p2[0], p2[1]]);
+  }
+  const faces = traceFaces(buildArrangement(segs));
+  assignSymmetry(faces, n);
+  return { faces, strokes, circles, n, R };
+}
+
+function generate(n, complexity, seed, style, mix) {
+  if (style === 'mix') return generateMix(n, complexity, seed, mix && mix.length === 3 ? mix : DEFAULT_MIX);
+  if (style === 'celtic') return generateCeltic(n, complexity, seed);
+  return style === 'geometric' ? generateGeometric(n, complexity, seed) : generateCurved(n, complexity, seed, style);
+}
+
+/* ---------- planar arrangement ---------- */
+function buildArrangement(segs) {
+  const S = segs.length;
+  const params = segs.map(() => [0, 1]);
+  const box = segs.map(([x1, y1, x2, y2]) => [Math.min(x1, x2), Math.min(y1, y2), Math.max(x1, x2), Math.max(y1, y2)]);
+  const E = 1e-9, pad = 1e-6;
+  // uniform grid; a pair is tested only in the cell holding the low corner of their box overlap
+  const G = Math.max(8, Math.min(160, Math.round(Math.sqrt(S) * 1.5)));
+  const x0 = -520, cellW = 1040 / G;
+  const ci = v => Math.max(0, Math.min(G - 1, Math.floor((v - x0) / cellW)));
+  const cells = new Map();
+  for (let i = 0; i < S; i++) {
+    const [ax, ay, bx, by] = box[i];
+    for (let gx = ci(ax - pad); gx <= ci(bx + pad); gx++) for (let gy = ci(ay - pad); gy <= ci(by + pad); gy++) {
+      const k = gx * G + gy;
+      let list = cells.get(k);
+      if (!list) cells.set(k, list = []);
+      list.push(i);
+    }
+  }
+  for (const [k, list] of cells) {
+    const gx = Math.floor(k / G), gy = k % G;
+    for (let p = 0; p < list.length; p++) {
+      const i = list[p];
+      const [ax, ay, bx2, by2] = segs[i];
+      const bi = box[i];
+      const rx = bx2 - ax, ry = by2 - ay;
+      for (let q = p + 1; q < list.length; q++) {
+        const j = list[q];
+        const bj = box[j];
+        if (bj[0] > bi[2] + pad || bj[2] < bi[0] - pad || bj[1] > bi[3] + pad || bj[3] < bi[1] - pad) continue;
+        if (ci(Math.max(bi[0], bj[0]) - pad) !== gx || ci(Math.max(bi[1], bj[1]) - pad) !== gy) continue;
+        const [cx, cy, dx2, dy2] = segs[j];
+        const sx = dx2 - cx, sy = dy2 - cy;
+        const den = rx * sy - ry * sx;
+        if (Math.abs(den) < 1e-12) continue;
+        const wx = cx - ax, wy = cy - ay;
+        const t = (wx * sy - wy * sx) / den;
+        const u = (wx * ry - wy * rx) / den;
+        if (t < -E || t > 1 + E || u < -E || u > 1 + E) continue;
+        params[i].push(Math.min(1, Math.max(0, t)));
+        params[j].push(Math.min(1, Math.max(0, u)));
+      }
+    }
+  }
+
+  // vertex snapping
+  const verts = [];
+  const grid = new Map();
+  const cell = 0.01, tol = 0.004;
+  function vid(x, y) {
+    const gx = Math.floor(x / cell), gy = Math.floor(y / cell);
+    for (let ox = -1; ox <= 1; ox++) for (let oy = -1; oy <= 1; oy++) {
+      const list = grid.get((gx + ox) + ',' + (gy + oy));
+      if (!list) continue;
+      for (const id of list) {
+        const v = verts[id];
+        if (Math.abs(v[0] - x) < tol && Math.abs(v[1] - y) < tol) return id;
+      }
+    }
+    const id = verts.length;
+    verts.push([x, y]);
+    const k = gx + ',' + gy;
+    if (!grid.has(k)) grid.set(k, []);
+    grid.get(k).push(id);
+    return id;
+  }
+
+  const edgeSet = new Set();
+  const adj = [];
+  for (let i = 0; i < S; i++) {
+    const [ax, ay, bx2, by2] = segs[i];
+    const ts = params[i].sort((p, q) => p - q);
+    let prev = -1;
+    for (const t of ts) {
+      const id = vid(ax + t * (bx2 - ax), ay + t * (by2 - ay));
+      if (prev >= 0 && id !== prev) {
+        const key = prev < id ? prev + '_' + id : id + '_' + prev;
+        if (!edgeSet.has(key)) {
+          edgeSet.add(key);
+          (adj[prev] ||= []).push(id);
+          (adj[id] ||= []).push(prev);
+        }
+      }
+      prev = id;
+    }
+  }
+  for (let i = 0; i < verts.length; i++) adj[i] ||= [];
+
+  // close near misses: a line that ends a hair short of another line (because curves are
+  // drawn as short straight pieces) is joined to it, instead of being dropped as dangling
+  {
+    const reach = 0.8, cw = 8, eg = new Map();
+    const ekey = (a, b) => (a < b ? a + '_' + b : b + '_' + a);
+    const edgeOf = new Map();
+    const put = (a, b) => {
+      const k = ekey(a, b), [x1, y1] = verts[a], [x2, y2] = verts[b];
+      edgeOf.set(k, [a, b]);
+      for (let gx = Math.floor((Math.min(x1, x2) - reach) / cw); gx <= Math.floor((Math.max(x1, x2) + reach) / cw); gx++)
+        for (let gy = Math.floor((Math.min(y1, y2) - reach) / cw); gy <= Math.floor((Math.max(y1, y2) + reach) / cw); gy++) {
+          const c = gx + ',' + gy;
+          if (!eg.has(c)) eg.set(c, []);
+          eg.get(c).push(k);
+        }
+    };
+    for (let a = 0; a < verts.length; a++) for (const b of adj[a]) if (a < b) put(a, b);
+    const unlink = (a, b) => { adj[a] = adj[a].filter(x => x !== b); adj[b] = adj[b].filter(x => x !== a); edgeOf.delete(ekey(a, b)); };
+    const join = (a, b) => { if (a === b || adj[a].includes(b)) return; adj[a].push(b); adj[b].push(a); put(a, b); };
+    for (let v = 0; v < verts.length; v++) {
+      if (adj[v].length !== 1) continue;
+      const [px, py] = verts[v], u = adj[v][0];
+      let best = null, bd = reach;
+      for (const k of eg.get(Math.floor(px / cw) + ',' + Math.floor(py / cw)) || []) {
+        const e = edgeOf.get(k);
+        if (!e || e[0] === v || e[1] === v || e[0] === u || e[1] === u) continue;
+        const [ax, ay] = verts[e[0]], [bx, by] = verts[e[1]];
+        const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy;
+        if (L2 < 1e-12) continue;
+        const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / L2));
+        const d = Math.hypot(ax + t * dx - px, ay + t * dy - py);
+        // only close gaps straight ahead of the loose end, never loop back behind it
+        const qx = ax + t * dx, qy = ay + t * dy, ux = px - verts[u][0], uy = py - verts[u][1], ul = Math.hypot(ux, uy) || 1;
+        if (d > 0.05 && ((qx - px) * ux + (qy - py) * uy) / ul < 0.5 * d) continue;
+        if (d < bd) { bd = d; best = { e, t, q: [qx, qy] }; }
+      }
+      if (!best) continue;
+      // the bridge must not cut across any other line
+      {
+        const [qx, qy] = best.q;
+        let crosses = false;
+        for (const k of eg.get(Math.floor(px / cw) + ',' + Math.floor(py / cw)) || []) {
+          const e = edgeOf.get(k);
+          if (!e || e === best.e || e[0] === v || e[1] === v) continue;
+          const [ax, ay] = verts[e[0]], [bx, by] = verts[e[1]];
+          const d1 = (bx - ax) * (py - ay) - (by - ay) * (px - ax), d2 = (bx - ax) * (qy - ay) - (by - ay) * (qx - ax);
+          const d3 = (qx - px) * (ay - py) - (qy - py) * (ax - px), d4 = (qx - px) * (by - py) - (qy - py) * (bx - px);
+          if (((d1 > 1e-9 && d2 < -1e-9) || (d1 < -1e-9 && d2 > 1e-9)) && ((d3 > 1e-9 && d4 < -1e-9) || (d3 < -1e-9 && d4 > 1e-9))) { crosses = true; break; }
+        }
+        if (crosses) continue;
+      }
+      const [a, b] = best.e;
+      const da = Math.hypot(verts[a][0] - best.q[0], verts[a][1] - best.q[1]), db = Math.hypot(verts[b][0] - best.q[0], verts[b][1] - best.q[1]);
+      if (da < 0.02) { join(v, a); continue; }
+      if (db < 0.02) { join(v, b); continue; }
+      const q = vid(best.q[0], best.q[1]);
+      adj[q] ||= [];
+      unlink(a, b); join(a, q); join(q, b); join(v, q);
+    }
+  }
+
+  // prune dangling edges
+  const deg = adj.map(a => a.length);
+  const removed = new Set();
+  const stack = [];
+  for (let i = 0; i < verts.length; i++) if (deg[i] === 1) stack.push(i);
+  while (stack.length) {
+    const v = stack.pop();
+    if (deg[v] !== 1) continue;
+    for (const w of adj[v]) {
+      const key = v < w ? v + '_' + w : w + '_' + v;
+      if (removed.has(key)) continue;
+      removed.add(key);
+      deg[v]--; deg[w]--;
+      if (deg[w] === 1) stack.push(w);
+    }
+  }
+  for (let i = 0; i < verts.length; i++) {
+    adj[i] = adj[i].filter(w => !removed.has(i < w ? i + '_' + w : w + '_' + i));
+    const [x, y] = verts[i];
+    adj[i].sort((p, q) => Math.atan2(verts[p][1] - y, verts[p][0] - x) - Math.atan2(verts[q][1] - y, verts[q][0] - x));
+  }
+  return { verts, adj };
+}
+
+function traceFaces({ verts, adj }) {
+  const visited = new Set();
+  const faces = [], holes = [];
+  const pos = adj.map(list => { const m = new Map(); list.forEach((w, k) => m.set(w, k)); return m; });
+  for (let u = 0; u < verts.length; u++) {
+    for (const v of adj[u]) {
+      if (visited.has(u + '>' + v)) continue;
+      const loop = [];
+      let a = u, b = v, guard = 0;
+      while (!visited.has(a + '>' + b) && guard++ < 100000) {
+        visited.add(a + '>' + b);
+        loop.push(a);
+        const list = adj[b];
+        const k = pos[b].get(a);
+        const c = list[(k - 1 + list.length) % list.length];   // next edge clockwise from the reverse
+        a = b; b = c;
+      }
+      let area = 0, cx = 0, cy = 0;
+      for (let i = 0; i < loop.length; i++) {
+        const [x1, y1] = verts[loop[i]], [x2, y2] = verts[loop[(i + 1) % loop.length]];
+        const cr = x1 * y2 - x2 * y1;
+        area += cr; cx += (x1 + x2) * cr; cy += (y1 + y2) * cr;
+      }
+      area /= 2;
+      if (area <= 1e-6) {
+        if (area < -1e-6) holes.push({ loop, area, set: new Set(loop) });
+        continue;
+      }
+      faces.push({ loop, pts: loop.map(i => verts[i]), set: new Set(loop), area, outer: area, mx: cx, my: cy, holes: [] });
+    }
+  }
+  // Negative loops are outer boundaries of connected pieces. The largest is the
+  // design's outline; any other one is a hole inside the face that surrounds it.
+  holes.sort((p, q) => p.area - q.area);
+  // smallest containing face wins: scan faces from small to large, using bounding boxes first
+  const bySize = holes.length > 1 ? [...faces].sort((a, b) => a.outer - b.outer) : [];
+  for (const f of bySize) {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const [px, py] of f.pts) { if (px < x0) x0 = px; if (px > x1) x1 = px; if (py < y0) y0 = py; if (py > y1) y1 = py; }
+    f.bb = [x0, y0, x1, y1];
+  }
+  for (const h of holes.slice(1)) {
+    const [x, y] = verts[h.loop[0]];
+    let best = null;
+    for (const f of bySize) {
+      const b = f.bb;
+      if (x < b[0] || x > b[2] || y < b[1] || y > b[3] || f.set.has(h.loop[0])) continue;
+      if (pointInPoly(x, y, f.pts)) { best = f; break; }
+    }
+    if (!best) continue;
+    let mx = 0, my = 0;
+    for (let i = 0; i < h.loop.length; i++) {
+      const [x1, y1] = verts[h.loop[i]], [x2, y2] = verts[h.loop[(i + 1) % h.loop.length]];
+      const cr = x1 * y2 - x2 * y1;
+      mx += (x1 + x2) * cr; my += (y1 + y2) * cr;
+    }
+    best.holes.push(h.loop.map(i => verts[i]));
+    best.area += h.area; best.mx += mx; best.my += my;
+  }
+  for (const f of faces) {
+    f.cx = f.mx / (6 * f.area); f.cy = f.my / (6 * f.area);
+    delete f.set; delete f.mx; delete f.my; delete f.outer; delete f.bb;
+  }
+  return absorbSlivers(faces, verts);
+}
+
+// Specks too small to click are folded into the neighbour they share the most
+// boundary with, so they always take that neighbour's colour.
+function absorbSlivers(faces, verts, minArea = 4) {
+  const edgeFaces = new Map();
+  const ek = (a, b) => a < b ? a + '_' + b : b + '_' + a;
+  faces.forEach((f, fi) => {
+    for (let i = 0; i < f.loop.length; i++) {
+      const k = ek(f.loop[i], f.loop[(i + 1) % f.loop.length]);
+      if (!edgeFaces.has(k)) edgeFaces.set(k, []);
+      edgeFaces.get(k).push(fi);
+    }
+  });
+  const owner = faces.map((_, i) => i);
+  const root = i => { while (owner[i] !== i) i = owner[i] = owner[owner[i]]; return i; };
+  const order = faces.map((f, i) => i).filter(i => faces[i].area < minArea).sort((a, b) => faces[a].area - faces[b].area);
+  for (const fi of order) {
+    const f = faces[fi], shared = new Map();
+    for (let i = 0; i < f.loop.length; i++) {
+      const a = f.loop[i], b = f.loop[(i + 1) % f.loop.length];
+      const len = Math.hypot(verts[a][0] - verts[b][0], verts[a][1] - verts[b][1]);
+      for (const g of edgeFaces.get(ek(a, b)) || []) if (root(g) !== root(fi)) shared.set(root(g), (shared.get(root(g)) || 0) + len);
+    }
+    let best = -1, bl = 0;
+    for (const [g, l] of shared) if (l > bl) { bl = l; best = g; }
+    if (best >= 0) owner[root(fi)] = best;
+  }
+  const out = [];
+  faces.forEach((f, i) => { if (root(i) === i) { f.extra = []; out.push(f); } });
+  faces.forEach((f, i) => { const r = root(i); if (r !== i) faces[r].extra.push(f.pts, ...f.holes); });
+  for (const f of out) delete f.loop;
+  return out;
+}
+
+function pointInPoly(x, y, pts) {
+  let inside = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const [xi, yi] = pts[i], [xj, yj] = pts[j];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+// Group faces into rotational-symmetry classes (a face and its n rotated twins).
+function assignSymmetry(faces, n) {
+  const grid = new Map();
+  const key = (x, y) => Math.round(x) + ',' + Math.round(y);
+  faces.forEach((f, i) => {
+    f.id = i;
+    const k = key(f.cx, f.cy);
+    if (!grid.has(k)) grid.set(k, []);
+    grid.get(k).push(i);
+  });
+  // tolerance grows a little with size: woven ribbons can differ by a hair from sector to sector
+  const find = (x, y, area) => {
+    const gx = Math.round(x), gy = Math.round(y);
+    let best = -1, bd = Math.max(0.5, 0.06 * Math.sqrt(area));
+    const reach = Math.ceil(bd);
+    for (let ox = -reach; ox <= reach; ox++) for (let oy = -reach; oy <= reach; oy++) {
+      const list = grid.get((gx + ox) + ',' + (gy + oy));
+      if (!list) continue;
+      for (const i of list) {
+        const dd = Math.hypot(faces[i].cx - x, faces[i].cy - y);
+        if (dd < bd && faces[i].cls === undefined && Math.abs(faces[i].area - area) <= area * 0.08) { bd = dd; best = i; }
+      }
+    }
+    return best;
+  };
+  let cls = 0;
+  for (const f of faces) {
+    if (f.cls !== undefined) continue;
+    f.cls = cls;
+    // a ring around the centre is its own rotated twin; never pair it with another ring
+    if (Math.hypot(f.cx, f.cy) < 2) { cls++; continue; }
+    for (let k = 1; k < n; k++) {
+      const a = k * TAU / n, c = Math.cos(a), s = Math.sin(a);
+      const j = find(f.cx * c - f.cy * s, f.cx * s + f.cy * c, f.area);
+      if (j >= 0 && faces[j].cls === undefined) faces[j].cls = cls;
+    }
+    cls++;
+  }
+  return cls;
+}
+
+/* ============================================================
+   UI
+   ============================================================ */
+const PALETTE = [
+  '#0b1f3a', '#14365f', '#1f4e8c', '#2d6cb5', '#4a8fd1', '#7fb2e5', '#b5d3f0', '#e1eefa',  // lapis
+  '#053b3b', '#0b5d5e', '#11807f', '#1aa39f', '#3cc2b9', '#7dd8cf', '#b8ebe4', '#e3f7f4',  // turquoise
+  '#1d3b1f', '#2e5a2c', '#3f7a3a', '#5a9a4c', '#80b86a', '#a9d08f', '#cfe5b8', '#eef6e2',  // emerald
+  '#5a2a0c', '#8a3f12', '#b5571c', '#d9792b', '#e9a23b', '#f2c14e', '#f7da8b', '#fbeec5',  // saffron, terracotta
+  '#3d0c14', '#6b1424', '#9b1f33', '#c4384a', '#de6b6b', '#ec9a94', '#f5c6c0', '#fbe6e2',  // garnet, rose
+  '#2a1640', '#46246a', '#653a94', '#8758b8', '#a985d1', '#c8b0e3', '#e2d6f1', '#f4effa',  // amethyst
+  '#000000', '#2b2b2b', '#4d4a45', '#7a756c', '#a8a196', '#cfc8bb', '#ebe5d8', '#ffffff',  // ink, sand, ivory
+];
+
+/* ---------- paints: flat colors, shaded colors (g:#hex) and metallics (m:name) ---------- */
+const METALS = {
+  gold:   ['#7a5a12', '#f6dc85', '#b8892d', '#fff3c4', '#8f6a1c'],
+  silver: ['#5f6469', '#eef1f4', '#9da2a8', '#ffffff', '#70757b'],
+  copper: ['#6b2f14', '#f0a77a', '#b5602f', '#ffd2b5', '#7d3a1a'],
+  bronze: ['#4f3517', '#d2a868', '#8c6430', '#f1d7a6', '#5e4020'],
+  rose:   ['#7d4a4a', '#f6c9bf', '#b97b73', '#ffe6df', '#8a5452'],
+};
+const METAL_NAMES = { gold: 'Gold', silver: 'Silver', copper: 'Copper', bronze: 'Bronze', rose: 'Rose gold' };
+const isHex = c => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c);
+const isPaint = c => isHex(c) || (typeof c === 'string' && (/^g:#[0-9a-f]{6}$/i.test(c) || /^m:[a-z]+$/.test(c) && METALS[c.slice(2)]));
+const baseHex = c => c.startsWith('m:') ? METALS[c.slice(2)][2] : c.startsWith('g:') ? c.slice(2) : c;
+function mixHex(a, b, t) {
+  const pa = [1, 3, 5].map(i => parseInt(a.slice(i, i + 2), 16)), pb = [1, 3, 5].map(i => parseInt(b.slice(i, i + 2), 16));
+  return '#' + pa.map((v, i) => Math.round(v + (pb[i] - v) * t).toString(16).padStart(2, '0')).join('');
+}
+const paintId = c => (c.startsWith('m:') ? 'm-' + c.slice(2) : 'g-' + c.slice(3).toLowerCase());
+function paintStops(c) {
+  if (c.startsWith('m:')) { const m = METALS[c.slice(2)]; return [[0, m[0]], [0.28, m[1]], [0.52, m[2]], [0.74, m[3]], [1, m[4]]]; }
+  const h = c.slice(2);
+  return [[0, mixHex(h, '#ffffff', 0.42)], [0.55, h], [1, mixHex(h, '#000000', 0.28)]];
+}
+// SVG gradient definition; sized to each shape's own bounding box
+function paintDef(c) {
+  const stops = paintStops(c).map(([o, col]) => `<stop offset="${o}" stop-color="${col}"/>`).join('');
+  return c.startsWith('m:')
+    ? `<linearGradient id="${paintId(c)}" x1="0" y1="0" x2="1" y2="1">${stops}</linearGradient>`
+    : `<radialGradient id="${paintId(c)}" cx="0.4" cy="0.35" r="0.8">${stops}</radialGradient>`;
+}
+const liveDefs = new Set();
+function paintFill(c) {            // value for an on-screen fill
+  if (!c) return '';
+  if (isHex(c)) return c;
+  const id = paintId(c);
+  if (!liveDefs.has(id)) { liveDefs.add(id); $('#defs').insertAdjacentHTML('beforeend', paintDef(c)); }
+  return `url(#${id})`;
+}
+function paintBg(c) {              // CSS background for swatches
+  if (!c) return 'var(--paper)';
+  if (isHex(c)) return c;
+  const st = paintStops(c).map(([o, col]) => `${col} ${Math.round(o * 100)}%`).join(', ');
+  return c.startsWith('m:') ? `linear-gradient(135deg, ${st})` : `radial-gradient(circle at 40% 35%, ${st})`;
+}
+function paintName(c) {
+  if (!c) return 'Eraser';
+  if (c.startsWith('m:')) return METAL_NAMES[c.slice(2)];
+  return c.startsWith('g:') ? 'Shaded ' + c.slice(2) : c;
+}
+
+const SCHEMES = [
+  ['Moroccan tile', ['#0b3c5d', '#1d6fa3', '#f4f1e8', '#e3a72f', '#1a7f6e', '#b5402e']],
+  ['Celtic manuscript', ['#1f3a2e', '#3f7a3a', '#c9a227', '#8e2a2a', '#efe4c8', '#1d3557']],
+  ['Art Deco black and gold', ['#111111', '#2b2b2b', 'm:gold', '#efe6d2', '#0f4c45', '#7a1f2b']],
+  ['Amish quilt', ['#0d0d0d', '#2b1d4d', '#7a1f3d', '#1f5f5b', '#c2662d', '#12355b']],
+  ['Persian carpet', ['#7a1424', '#b3262f', '#1b2f5c', '#e8c98a', '#f3ead6', '#2e6b5a']],
+  ['Southwest desert', ['#c4572f', '#e3a857', '#2c7a7b', '#f1e3c8', '#6b3a2a', '#87a96b']],
+  ['Japanese indigo', ['#14213d', '#284b8c', '#6c8ebf', '#f4f1e8', '#b33a3a']],
+  ['Stained glass', ['#0f3b8c', '#b3122e', '#1d7a3b', '#e3b23c', '#5b2a86', '#121212']],
+  ['Ocean', ['#03256c', '#2541b2', '#1768ac', '#06bee1', '#bfe7f2', '#ffffff']],
+  ['Autumn', ['#6b1d0e', '#a63d14', '#d9792b', '#f2c14e', '#5a6b2a', '#f3e6cc']],
+  ['Pastel', ['#f6c1c7', '#f9e2ae', '#bde0c6', '#b8d8eb', '#d7c4ec', '#fffaf0']],
+  ['Jewel tones', ['#0b5d5e', '#46246a', '#9b1f33', '#14365f', '#e9a23b', '#2e5a2c']],
+  ['Ink and silver', ['#0b0b0b', '#2b2b2b', 'm:silver', '#f4f4f4', '#7a756c']],
+  ['Copper and teal', ['#053b3b', '#11807f', 'm:copper', '#f3ead6', '#5a2a0c']],
+];
+
+const state = {
+  style: 'mixed',
+  n: 12,
+  complexity: 5,
+  seed: Math.floor(Math.random() * 1e6),
+  fills: new Map(),        // face id -> colour
+  color: '#1f4e8c',        // null = eraser
+  sym: true,
+  mirror: false,
+  lineWeight: 'normal',
+  paper: 'letter',
+  galleryId: null,         // gallery entry this work belongs to
+  finish: 'flat',          // 'flat' or 'shaded' for palette picks
+  scheme: 0,
+  mix: DEFAULT_MIX.slice(),
+  recent: [],
+};
+let current = null;
+let byClass = new Map();   // symmetry class -> [face ids]
+let pathById = [];
+const history = [], future = [];
+
+const $ = s => document.querySelector(s);
+const facesG = $('#faces');
+const linesP = $('#lines');
+const fmt = v => (Math.round(v * 100) / 100).toString();
+
+/* ---------- drawing ---------- */
+function render() {
+  const t0 = performance.now();
+  current = generate(state.n, state.complexity, state.seed, state.style, state.mix);
+  const { faces, strokes, circles } = current;
+
+  byClass = new Map();
+  pathById = [];
+  const frag = document.createDocumentFragment();
+  for (const f of faces) {
+    const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    p.setAttribute('d', [f.pts, ...f.holes, ...f.extra].map(ring => 'M' + ring.map(([x, y]) => fmt(x) + ' ' + fmt(y)).join('L') + 'Z').join(''));
+    p.dataset.id = f.id;
+    p.dataset.cls = f.cls;
+    const c = state.fills.get(f.id);
+    if (c) p.style.fill = paintFill(c);
+    pathById[f.id] = p;
+    if (!byClass.has(f.cls)) byClass.set(f.cls, []);
+    byClass.get(f.cls).push(f.id);
+    frag.appendChild(p);
+  }
+  facesG.replaceChildren(frag);
+  analyse();
+
+  linesP.setAttribute('d', outlinePath(faces));
+  linesP.setAttribute('stroke-width', lineWidth());
+
+  syncControls();
+  autosave();
+  $('#info').textContent = 'Pattern #' + state.seed + ' · ' + faces.length + ' shapes · ' + Math.round(performance.now() - t0) + ' ms';
+}
+
+// Lines are drawn from the shapes' own edges, so every line ends exactly where it meets
+// another and no stray stubs poke into the next shape.
+function outlinePath(faces) {
+  const key = ([x, y]) => Math.round(x * 100) + ',' + Math.round(y * 100);
+  const pos = new Map(), adj = new Map(), seen = new Set();
+  const link = (a, b) => { if (!adj.has(a)) adj.set(a, []); adj.get(a).push(b); };
+  for (const f of faces) for (const ring of [f.pts, ...f.holes, ...f.extra]) for (let i = 0; i < ring.length; i++) {
+    const p = ring[i], q = ring[(i + 1) % ring.length], a = key(p), b = key(q);
+    if (a === b) continue;
+    const e = a < b ? a + '|' + b : b + '|' + a;
+    if (seen.has(e)) continue;
+    seen.add(e); pos.set(a, p); pos.set(b, q); link(a, b); link(b, a);
+  }
+  const used = new Set();
+  const take = (a, b) => { const e = a < b ? a + '|' + b : b + '|' + a; if (used.has(e)) return false; used.add(e); return true; };
+  const parts = [];
+  const walk = start => {
+    for (const nb of adj.get(start)) {
+      if (!take(start, nb)) continue;
+      const pts = [start, nb];
+      let prev = start, cur = nb;
+      while (adj.get(cur).length === 2) {
+        const nx = adj.get(cur)[0] === prev ? adj.get(cur)[1] : adj.get(cur)[0];
+        if (!take(cur, nx)) break;
+        pts.push(nx); prev = cur; cur = nx;
+      }
+      parts.push('M' + pts.map(k => { const [x, y] = pos.get(k); return fmt(x) + ' ' + fmt(y); }).join('L') + (pts[0] === pts[pts.length - 1] ? 'Z' : ''));
+    }
+  };
+  for (const [k, list] of adj) if (list.length !== 2) walk(k);
+  for (const k of adj.keys()) walk(k);       // closed loops with no junctions
+  return parts.join('');
+}
+
+function syncControls() {
+  $('#cval').textContent = state.complexity;
+  slider.value = state.complexity;
+  document.querySelectorAll('#folds button').forEach(b => b.classList.toggle('on', +b.dataset.n === state.n));
+  $('#style').value = state.style;
+  $('#mixBox').hidden = state.style !== 'mix';
+  document.querySelectorAll('#mixBox select').forEach(sel => { sel.value = state.mix[+sel.dataset.k]; });
+  $('#undo').disabled = !history.length;
+  $('#redo').disabled = !future.length;
+}
+
+function setFill(id, color) {
+  if (color) state.fills.set(id, color); else state.fills.delete(id);
+  autosave();
+  const p = pathById[id];
+  if (p) p.style.fill = paintFill(color);
+}
+
+/* ---------- colour picking ---------- */
+function selectColor(color) {
+  state.color = color;
+  if (color) {
+    if (color.startsWith('g:')) state.finish = 'shaded';
+    else if (isHex(color)) state.finish = 'flat';
+    const plain = c => c.startsWith('m:') || PALETTE.includes(baseHex(c));
+    if (!plain(color)) state.recent = [color, ...state.recent.filter(c => c !== color)].slice(0, 8);
+    $('#custom').value = baseHex(color);
+  }
+  drawPalette();
+}
+// a palette pick honours the Flat / Shaded switch
+const withFinish = hex => (state.finish === 'shaded' && isHex(hex) ? 'g:' + hex : hex);
+
+function drawPalette() {
+  const mk = (c, finish = true) => {
+    const shown = finish ? withFinish(c) : c;
+    const b = document.createElement('button');
+    b.style.background = paintBg(shown);
+    b.dataset.color = c;
+    b.title = paintName(shown);
+    b.classList.toggle('on', shown === state.color);
+    return b;
+  };
+  $('#palette').replaceChildren(...PALETTE.map(c => mk(c)));
+  $('#metals').replaceChildren(...Object.keys(METALS).map(k => mk('m:' + k, false)));
+  $('#recent').replaceChildren(...state.recent.map(c => mk(c, false)));
+  $('#schemeColors').replaceChildren(...SCHEMES[state.scheme][1].map(c => mk(c)));
+  document.querySelectorAll('#finish button').forEach(b => b.classList.toggle('on', b.dataset.finish === state.finish));
+  $('#eraser').classList.toggle('on', state.color === null);
+  const cur = $('#current');
+  cur.style.background = paintBg(state.color);
+  cur.title = paintName(state.color);
+  document.documentElement.style.setProperty('--brush', state.color ? paintFill(state.color) : 'var(--paper)');
+  autosave();
+}
+$('#finish').addEventListener('click', e => {
+  const f = e.target.dataset.finish;
+  if (!f) return;
+  state.finish = f;
+  if (state.color && !state.color.startsWith('m:')) state.color = withFinish(baseHex(state.color));
+  drawPalette();
+});
+$('#scheme').replaceChildren(...SCHEMES.map(([name], i) => { const o = document.createElement('option'); o.value = i; o.textContent = name; return o; }));
+$('#scheme').addEventListener('change', e => { state.scheme = +e.target.value; drawPalette(); });
+
+for (const id of ['#palette', '#schemeColors']) {
+  $(id).addEventListener('click', e => { if (e.target.dataset.color) selectColor(withFinish(e.target.dataset.color)); });
+}
+for (const id of ['#metals', '#recent']) {
+  $(id).addEventListener('click', e => { if (e.target.dataset.color) selectColor(e.target.dataset.color); });
+}
+$('#custom').addEventListener('input', e => selectColor(withFinish(e.target.value)));
+$('#eraser').addEventListener('click', () => selectColor(null));
+
+/* ---------- painting ---------- */
+let stroke = null;     // changes made during one press-and-drag
+
+function targetsFor(id) {
+  const base = state.sym ? (byClass.get(current.faces[id].cls) || [id]) : [id];
+  if (!state.mirror || !mirrorOf) return base;
+  const out = new Set(base);
+  for (const t of base) if (mirrorOf[t] >= 0) out.add(mirrorOf[t]);
+  return [...out];
+}
+
+function paint(id) {
+  for (const t of targetsFor(id)) {
+    const before = state.fills.get(t) || null;
+    if (before === state.color || stroke.seen.has(t)) continue;
+    stroke.seen.add(t);
+    stroke.changes.push({ id: t, from: before, to: state.color });
+    setFill(t, state.color);
+  }
+}
+
+facesG.addEventListener('pointerdown', e => {
+  const id = e.target.dataset.id;
+  if (id === undefined || e.button !== 0) return;
+  if (e.altKey) {                         // eyedropper
+    const c = state.fills.get(+id) || null;
+    selectColor(c);
+    return;
+  }
+  if (e.shiftKey) {                       // ring fill: every shape in this ring that matches the clicked one
+    e.preventDefault();
+    ringFill(+id);
+    return;
+  }
+  e.preventDefault();
+  stroke = { changes: [], seen: new Set() };
+  paint(+id);
+});
+facesG.addEventListener('pointerover', e => {
+  const id = e.target.dataset.id;
+  if (id === undefined) return;
+  if (stroke && e.buttons & 1) paint(+id);
+  highlight(+id);
+});
+window.addEventListener('pointerup', endStroke);
+window.addEventListener('pointercancel', endStroke);
+function endStroke() {
+  if (!stroke) return;
+  if (stroke.changes.length) record({ type: 'fill', changes: stroke.changes });
+  stroke = null;
+}
+
+/* ---------- zoom and pan ----------
+   Zoom changes only the on-screen viewBox; exports always use the full drawing. */
+const art = $('#art');
+const VIEW = 1040, ZMAX = 12;
+const view = { z: 1, cx: 0, cy: 0 };
+const FIT_PAD = 24;           // screen pixels left around the design at 100%
+function viewScale() {          // drawing units per screen pixel
+  const r = art.getBoundingClientRect();
+  const fit = Math.max(40, Math.min(r.width, r.height) - 2 * FIT_PAD);
+  return { r, k: VIEW / fit / view.z };
+}
+function applyView() {
+  const { r, k } = viewScale();
+  if (!r.width || !r.height) return;
+  const vw = r.width * k, vh = r.height * k;
+  // the middle of the screen always stays over the design; at 100% it is centred
+  const lim = view.z === 1 ? 0 : VIEW / 2;
+  view.cx = Math.max(-lim, Math.min(lim, view.cx));
+  view.cy = Math.max(-lim, Math.min(lim, view.cy));
+  art.setAttribute('viewBox', `${view.cx - vw / 2} ${view.cy - vh / 2} ${vw} ${vh}`);
+  $('#zoomLevel').textContent = Math.round(view.z * 100) + '%';
+}
+function toUser(x, y) {
+  const { r, k } = viewScale();
+  return [view.cx + (x - r.left - r.width / 2) * k, view.cy + (y - r.top - r.height / 2) * k];
+}
+function zoomAt(factor, x, y) {
+  const z2 = Math.max(1, Math.min(ZMAX, view.z * factor));
+  if (x === undefined) { const r = art.getBoundingClientRect(); x = r.left + r.width / 2; y = r.top + r.height / 2; }
+  const [ux, uy] = toUser(x, y);
+  view.cx = ux - (ux - view.cx) * view.z / z2;
+  view.cy = uy - (uy - view.cy) * view.z / z2;
+  view.z = z2;
+  applyView();
+}
+function panBy(dx, dy) {
+  const { k } = viewScale();
+  view.cx -= dx * k; view.cy -= dy * k;
+  applyView();
+}
+function resetView() { view.z = 1; view.cx = 0; view.cy = 0; applyView(); }
+new ResizeObserver(applyView).observe(art);
+applyView();
+art.addEventListener('wheel', e => {
+  e.preventDefault();
+  const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
+  if (e.ctrlKey || e.metaKey || Math.abs(e.deltaX) < 1e-9 || view.z === 1) zoomAt(Math.exp(-e.deltaY * unit * (e.ctrlKey ? 0.01 : 0.002)), e.clientX, e.clientY);
+  else panBy(-e.deltaX * unit, -e.deltaY * unit);   // two-finger trackpad scroll moves around once zoomed in
+}, { passive: false });
+$('#zoomIn').addEventListener('click', () => zoomAt(1.5));
+$('#zoomOut').addEventListener('click', () => zoomAt(1 / 1.5));
+$('#zoomLevel').addEventListener('click', resetView);
+
+// panning: Space + drag, middle-button drag, or two fingers (which also pinch)
+let spaceDown = false, pan = null;
+const touches = new Map();
+function cancelStroke() {
+  if (!stroke) return;
+  for (const c of stroke.changes.slice().reverse()) setFill(c.id, c.from);
+  stroke = null;
+}
+art.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'touch') {
+    touches.set(e.pointerId, [e.clientX, e.clientY]);
+    if (touches.size === 2) {
+      cancelStroke();                       // the first finger was the start of a pinch, not a fill
+      e.stopPropagation();
+      pan = { touch: true };
+    }
+    return;
+  }
+  if (e.button === 1 || (e.button === 0 && spaceDown)) {
+    e.preventDefault(); e.stopPropagation();
+    pan = { x: e.clientX, y: e.clientY, id: e.pointerId };
+    art.setPointerCapture(e.pointerId);
+    art.classList.add('panning');
+  }
+}, true);
+art.addEventListener('pointermove', e => {
+  if (e.pointerType === 'touch' && touches.has(e.pointerId)) {
+    const prev = [...touches.values()];
+    touches.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pan && pan.touch && touches.size === 2) {
+      const now = [...touches.values()];
+      const mid = p => [(p[0][0] + p[1][0]) / 2, (p[0][1] + p[1][1]) / 2];
+      const dist = p => Math.hypot(p[0][0] - p[1][0], p[0][1] - p[1][1]) || 1;
+      const m0 = mid(prev), m1 = mid(now);
+      panBy(m1[0] - m0[0], m1[1] - m0[1]);
+      zoomAt(dist(now) / dist(prev), m1[0], m1[1]);
+    }
+    return;
+  }
+  if (pan && !pan.touch && e.pointerId === pan.id) {
+    panBy(e.clientX - pan.x, e.clientY - pan.y);
+    pan.x = e.clientX; pan.y = e.clientY;
+  }
+});
+function endPointer(e) {
+  touches.delete(e.pointerId);
+  if (pan && (pan.touch ? touches.size === 0 : e.pointerId === pan.id)) { pan = null; art.classList.remove('panning'); }
+}
+art.addEventListener('pointerup', endPointer);
+art.addEventListener('pointercancel', endPointer);
+art.addEventListener('auxclick', e => { if (e.button === 1) e.preventDefault(); });
+facesG.addEventListener('pointerover', e => { if (pan) e.stopImmediatePropagation(); }, true);
+const typing = t => t && (t.tagName === 'INPUT' && t.type !== 'range' && t.type !== 'checkbox' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT');
+window.addEventListener('keydown', e => {
+  if (typing(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === ' ') {
+    if (e.target.tagName === 'BUTTON' && !art.matches(':hover')) return;   // Space still presses a focused button unless the mouse is on the drawing
+    e.preventDefault();
+    if (!spaceDown) { spaceDown = true; art.classList.add('pan-ready'); }
+  } else if (e.key === '+' || e.key === '=') { e.preventDefault(); zoomAt(1.5); }
+  else if (e.key === '-' || e.key === '_') { e.preventDefault(); zoomAt(1 / 1.5); }
+  else if (e.key === '0') { e.preventDefault(); resetView(); }
+  else if (e.key === 'a' || e.key === 'A') { e.preventDefault(); autoColor(); }
+});
+window.addEventListener('keyup', e => { if (e.key === ' ') { spaceDown = false; art.classList.remove('pan-ready'); } });
+window.addEventListener('blur', () => { spaceDown = false; art.classList.remove('pan-ready'); });
+
+let hl = [];
+function highlight(id) {
+  hl.forEach(p => p.classList.remove('hl'));
+  hl = id === null ? [] : targetsFor(id).map(t => pathById[t]);
+  hl.forEach(p => p.classList.add('hl'));
+}
+facesG.addEventListener('pointerleave', () => highlight(null));
+
+$('#sym').addEventListener('change', e => { state.sym = e.target.checked; highlight(null); autosave(); });
+
+$('#clear').addEventListener('click', () => {
+  if (!state.fills.size) return;
+  const changes = [...state.fills].map(([id, c]) => ({ id, from: c, to: null }));
+  changes.forEach(ch => setFill(ch.id, null));
+  record({ type: 'fill', changes });
+});
+
+const LINE_SCALE = { thin: 0.55, normal: 1, bold: 1.9 };
+function lineWidth() { return Math.round((state.complexity > 7 ? 1.6 : 2) * LINE_SCALE[state.lineWeight] * 100) / 100; }
+function drawExportOpts() {
+  document.querySelectorAll('#lineWeight button').forEach(b => b.classList.toggle('on', b.dataset.w === state.lineWeight));
+  document.querySelectorAll('#paper button').forEach(b => b.classList.toggle('on', b.dataset.paper === state.paper));
+}
+$('#lineWeight').addEventListener('click', e => {
+  if (!e.target.dataset.w) return;
+  state.lineWeight = e.target.dataset.w;
+  linesP.setAttribute('stroke-width', lineWidth());
+  drawExportOpts(); autosave();
+});
+$('#paper').addEventListener('click', e => {
+  if (!e.target.dataset.paper) return;
+  state.paper = e.target.dataset.paper; drawExportOpts(); autosave();
+});
+
+/* ---------- rings, mirror images and neighbours ---------- */
+let ringOf = [], mirrorOf = null, neighbours = null;
+function analyse() {
+  const faces = current.faces, R = current.R || 500;
+  // ring = the gap between two neighbouring boundary circles, judged by the shape's mean vertex radius
+  const radii = [...new Set((current.bands || current.circles).map(r => Math.round(r * 10) / 10))].filter(r => r > 1).sort((a, b) => a - b);
+  ringOf = faces.map(f => {
+    let s = 0;
+    for (const [x, y] of f.pts) s += Math.hypot(x, y);
+    const rm = s / f.pts.length;
+    let k = 0;
+    while (k < radii.length && radii[k] < rm) k++;
+    return k;
+  });
+  neighbours = null;
+  mirrorOf = findMirror(faces, current.n);
+  const wrap = $('#mirrorWrap');
+  wrap.classList.toggle('off', !mirrorOf);
+  $('#mirror').disabled = !mirrorOf;
+  wrap.title = mirrorOf ? 'Also color the mirror image of each shape' : 'This pattern is woven or twisted, so it has no mirror images';
+}
+function findMirror(faces, n) {
+  const cell = 6, grid = new Map();
+  const key = (x, y) => Math.floor(x / cell) + ',' + Math.floor(y / cell);
+  faces.forEach((f, i) => { const k = key(f.cx, f.cy); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(i); });
+  const look = (x, y, area) => {
+    const gx = Math.floor(x / cell), gy = Math.floor(y / cell);
+    let best = -1, bd = Math.max(0.6, 0.06 * Math.sqrt(area));
+    for (let a = gx - 1; a <= gx + 1; a++) for (let b = gy - 1; b <= gy + 1; b++) for (const i of grid.get(a + ',' + b) || []) {
+      const d = Math.hypot(faces[i].cx - x, faces[i].cy - y);
+      if (d < bd && Math.abs(faces[i].area - area) <= area * 0.08) { bd = d; best = i; }
+    }
+    return best;
+  };
+  let best = null, bestScore = 0;
+  for (let j = 0; j < 4; j++) {
+    const phi = j * Math.PI / (2 * n), c = Math.cos(2 * phi), s = Math.sin(2 * phi);
+    const map = new Int32Array(faces.length);
+    let hit = 0, tot = 0;
+    faces.forEach((f, i) => {
+      map[i] = look(f.cx * c + f.cy * s, f.cx * s - f.cy * c, f.area);
+      tot += f.area; if (map[i] >= 0) hit += f.area;
+    });
+    if (hit / tot > bestScore) { bestScore = hit / tot; best = map; }
+  }
+  return bestScore > 0.97 ? best : null;
+}
+function getNeighbours() {
+  if (neighbours) return neighbours;
+  const edgeOwner = new Map();
+  neighbours = current.faces.map(() => new Set());
+  const k = ([x, y]) => Math.round(x * 20) + ',' + Math.round(y * 20);
+  current.faces.forEach((f, i) => {
+    for (const ring of [f.pts, ...f.holes, ...f.extra]) for (let j = 0; j < ring.length; j++) {
+      const a = k(ring[j]), b = k(ring[(j + 1) % ring.length]);
+      const e = a < b ? a + '|' + b : b + '|' + a;
+      const o = edgeOwner.get(e);
+      if (o === undefined) edgeOwner.set(e, i);
+      else if (o !== i) { neighbours[i].add(o); neighbours[o].add(i); }
+    }
+  });
+  return neighbours;
+}
+function applyChanges(changes) {
+  for (const ch of changes) setFill(ch.id, ch.to);
+  if (changes.length) record({ type: 'fill', changes });
+}
+function ringFill(id) {
+  const match = state.fills.get(id) || null, ring = ringOf[id];
+  const changes = [];
+  current.faces.forEach((f, i) => {
+    const c = state.fills.get(i) || null;
+    if (ringOf[i] === ring && c === match && c !== state.color) changes.push({ id: i, from: c, to: state.color });
+  });
+  applyChanges(changes);
+}
+// Auto-color: walk the symmetry groups from the centre out, giving each a scheme color that
+// its neighbours do not have yet, and preferring colors already used in the same ring so the
+// result reads as bands rather than confetti.
+function autoColor() {
+  const cols = SCHEMES[state.scheme][1].map(c => withFinish(c));
+  const nb = getNeighbours(), faces = current.faces;
+  const rnd = makeRng((Date.now() ^ (Math.random() * 1e9)) >>> 0);
+  const groups = [];
+  const seen = new Set();
+  faces.forEach((f, i) => {
+    if (seen.has(i)) return;
+    const ids = new Set(byClass.get(f.cls) || [i]);
+    if (mirrorOf) for (const t of [...ids]) if (mirrorOf[t] >= 0) for (const u of byClass.get(faces[mirrorOf[t]].cls) || []) ids.add(u);
+    ids.forEach(t => seen.add(t));
+    let r = 0; for (const t of ids) r += Math.hypot(faces[t].cx, faces[t].cy);
+    groups.push({ ids: [...ids], ring: ringOf[i], r: r / ids.size, area: f.area });
+  });
+  groups.sort((a, b) => a.ring - b.ring || b.area - a.area || a.r - b.r);
+  const color = new Map(), ringUse = new Map();
+  for (const g of groups) {
+    const banned = new Set();
+    for (const t of g.ids) for (const o of nb[t]) if (color.has(o)) banned.add(color.get(o));
+    let options = cols.filter(c => !banned.has(c));
+    if (!options.length) options = cols;
+    const use = ringUse.get(g.ring) || new Map();
+    let pick;
+    const used = options.filter(c => use.has(c));
+    if (used.length && rnd() < 0.55) pick = used[Math.floor(rnd() * used.length)];
+    else pick = options[Math.floor(rnd() * options.length)];
+    for (const t of g.ids) color.set(t, pick);
+    use.set(pick, (use.get(pick) || 0) + 1); ringUse.set(g.ring, use);
+  }
+  const changes = [];
+  for (const [id, c] of color) { const from = state.fills.get(id) || null; if (from !== c) changes.push({ id, from, to: c }); }
+  applyChanges(changes);
+}
+$('#autoColor').addEventListener('click', autoColor);
+$('#mirror').addEventListener('change', e => { state.mirror = e.target.checked; autosave(); });
+
+/* ---------- history ---------- */
+function record(entry) {
+  history.push(entry);
+  if (history.length > 500) history.shift();
+  future.length = 0;
+  syncControls();
+}
+
+function designSnapshot() {
+  return { style: state.style, n: state.n, complexity: state.complexity, seed: state.seed, mix: state.mix.slice(), fills: new Map(state.fills) };
+}
+function restoreDesign(s) {
+  Object.assign(state, { style: s.style, n: s.n, complexity: s.complexity, seed: s.seed, mix: s.mix.slice() });
+  state.fills = new Map(s.fills);
+  render();
+}
+
+// Changing the pattern clears the colouring, so it is recorded as an undoable step.
+// Rapid changes (dragging the slider) are folded into one step.
+function changeDesign(mutate) {
+  state.galleryId = null;      // a new pattern is a new piece of work
+  const before = designSnapshot();
+  mutate();
+  state.fills = new Map();
+  const last = history[history.length - 1];
+  if (last && last.type === 'design' && performance.now() - last.time < 1200) {
+    last.after = designSnapshot();
+    last.time = performance.now();
+    future.length = 0;
+  } else {
+    record({ type: 'design', before, after: null, time: performance.now() });
+  }
+  render();
+  history[history.length - 1].after = designSnapshot();
+}
+
+function undo() {
+  const e = history.pop();
+  if (!e) return;
+  if (e.type === 'fill') for (let i = e.changes.length - 1; i >= 0; i--) setFill(e.changes[i].id, e.changes[i].from);
+  else restoreDesign(e.before);
+  future.push(e);
+  syncControls();
+}
+function redo() {
+  const e = future.pop();
+  if (!e) return;
+  if (e.type === 'fill') for (const ch of e.changes) setFill(ch.id, ch.to);
+  else restoreDesign(e.after);
+  history.push(e);
+  syncControls();
+}
+$('#undo').addEventListener('click', undo);
+$('#redo').addEventListener('click', redo);
+window.addEventListener('keydown', e => {
+  if (!(e.ctrlKey || e.metaKey) || e.target.tagName === 'INPUT' && e.target.type !== 'range') return;
+  const k = e.key.toLowerCase();
+  if (k === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
+  else if ((k === 'z' && e.shiftKey) || k === 'y') { e.preventDefault(); redo(); }
+});
+
+/* ---------- pattern controls ---------- */
+$('#folds').addEventListener('click', e => {
+  const n = +e.target.dataset.n;
+  if (n && n !== state.n) changeDesign(() => { state.n = n; });
+});
+$('#style').addEventListener('change', e => {
+  const st = e.target.value;
+  if (st !== state.style) changeDesign(() => { state.style = st; });
+});
+document.querySelectorAll('#mixBox select').forEach(sel => {
+  sel.replaceChildren(...MIX_STYLES.map(v => { const o = document.createElement('option'); o.value = v; o.textContent = $('#style option[value="' + v + '"]').textContent; return o; }));
+  sel.addEventListener('change', () => {
+    const k = +sel.dataset.k, v = sel.value;
+    if (state.mix[k] !== v) changeDesign(() => { state.mix = state.mix.slice(); state.mix[k] = v; });
+  });
+});
+const slider = $('#complexity');
+slider.addEventListener('input', () => {
+  const c = +slider.value;
+  if (c !== state.complexity) changeDesign(() => { state.complexity = c; });
+});
+$('#newPattern').addEventListener('click', () => changeDesign(() => { state.seed = Math.floor(Math.random() * 1e6); }));
+
+
+/* ---------- autosave, files and export ---------- */
+const STORE = 'mandala.v1';
+const GEN_VERSION = 10;   // bump when shapes change, so old colorings can be flagged
+let saveTimer = null;
+function snapshotForSave() {
+  return {
+    app: 'mandala', version: 1, gen: GEN_VERSION,
+    style: state.style, n: state.n, complexity: state.complexity, seed: state.seed,
+    ...(state.style === 'mix' ? { mix: state.mix.slice() } : {}),
+    fills: [...state.fills],
+  };
+}
+function autosave() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    try {
+      const data = snapshotForSave();
+      data.prefs = { color: state.color, sym: state.sym, mirror: state.mirror, lineWeight: state.lineWeight, paper: state.paper, galleryId: state.galleryId, finish: state.finish, scheme: state.scheme, recent: state.recent, exportKind, theme: themePref };
+      localStorage.setItem(STORE, JSON.stringify(data));
+    } catch (e) { /* storage unavailable: nothing to do */ }
+  }, 250);
+}
+function validDesign(d) {
+  return d && d.app === 'mandala' && [...$('#style').options].some(o => o.value === d.style) &&
+    (d.style !== 'mix' || validMix(d.mix)) &&
+    [6, 8, 10, 12, 16].includes(d.n) && d.complexity >= 1 && d.complexity <= 10 && Number.isFinite(d.seed) && Array.isArray(d.fills);
+}
+function validMix(m) { return Array.isArray(m) && m.length === 3 && m.every(x => MIX_STYLES.includes(x)); }
+function loadDesign(d) {
+  Object.assign(state, { style: d.style, n: d.n, complexity: d.complexity, seed: d.seed });
+  if (d.style === 'mix') state.mix = d.mix.slice();
+  state.fills = new Map(d.fills.filter(([id, c]) => Number.isInteger(id) && isPaint(c)));
+  return d.gen === GEN_VERSION || !d.fills.length;
+}
+const OLD_NOTE = ' It was made with an older version, so some colors may sit in different shapes.';
+
+function download(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+const baseName = () => 'mandala-' + (state.style === 'mix' ? 'mix-' + state.mix.join('-') : state.style) + '-' + state.n + '-' + state.seed;
+
+$('#saveFile').addEventListener('click', () => {
+  download(new Blob([JSON.stringify(snapshotForSave())], { type: 'application/json' }), baseName() + '.json');
+  $('#saved').textContent = 'Saved ' + baseName() + '.json';
+});
+$('#openFile').addEventListener('click', () => $('#fileIn').click());
+$('#fileIn').addEventListener('change', async e => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  try {
+    const d = JSON.parse(await file.text());
+    if (!validDesign(d)) throw new Error('not a mandala file');
+    const before = designSnapshot();
+    const same = loadDesign(d);
+    record({ type: 'design', before, after: designSnapshot(), time: 0 });
+    render();
+    $('#saved').textContent = 'Opened ' + file.name + '.' + (same ? '' : OLD_NOTE);
+  } catch (err) {
+    $('#saved').textContent = 'Could not open that file (' + err.message + ').';
+  }
+});
+
+// Export
+let exportKind = 'colored';
+function drawExportKind() {
+  document.querySelectorAll('#exportKind button').forEach(b => b.classList.toggle('on', b.dataset.kind === exportKind));
+}
+$('#exportKind').addEventListener('click', e => {
+  if (e.target.dataset.kind) { exportKind = e.target.dataset.kind; drawExportKind(); autosave(); }
+});
+
+function buildSVG(kind) {
+  const colored = kind === 'colored';
+  const parts = [];
+  parts.push('<svg xmlns="http://www.w3.org/2000/svg" viewBox="-520 -520 1040 1040" width="1040" height="1040">');
+  parts.push('<rect x="-520" y="-520" width="1040" height="1040" fill="#ffffff"/>');
+  if (colored) {
+    const used = new Set([...state.fills.values()].filter(c => !isHex(c)));
+    if (used.size) parts.push('<defs>' + [...used].map(paintDef).join('') + '</defs>');
+  }
+  parts.push('<g fill-rule="evenodd" stroke="none">');
+  for (const f of current.faces) {
+    const c = colored && state.fills.get(f.id);
+    const fill = !c ? '#ffffff' : isHex(c) ? c : 'url(#' + paintId(c) + ')';
+    parts.push('<path fill="' + fill + '" d="' + pathById[f.id].getAttribute('d') + '"/>');
+  }
+  parts.push('</g>');
+  parts.push('<path fill="none" stroke="#1d1d1f" stroke-linejoin="round" stroke-linecap="round" stroke-width="' +
+    lineWidth() + '" d="' + linesP.getAttribute('d') + '"/>');
+  parts.push('</svg>');
+  return parts.join('\n');
+}
+$('#exSvg').addEventListener('click', () => {
+  download(new Blob([buildSVG(exportKind)], { type: 'image/svg+xml' }), baseName() + '-' + exportKind + '.svg');
+});
+$('#exPng').addEventListener('click', async () => {
+  const btn = $('#exPng');
+  btn.disabled = true; btn.textContent = 'Rendering…';
+  try {
+    const url = URL.createObjectURL(new Blob([buildSVG(exportKind)], { type: 'image/svg+xml' }));
+    const img = new Image();
+    await new Promise((res, rej) => { img.onload = res; img.onerror = () => rej(new Error('render failed')); img.src = url; });
+    const size = 3000, canvas = document.createElement('canvas');
+    canvas.width = canvas.height = size;
+    canvas.getContext('2d').drawImage(img, 0, 0, size, size);
+    URL.revokeObjectURL(url);
+    const blob = await new Promise(res => canvas.toBlob(res, 'image/png'));
+    download(blob, baseName() + '-' + exportKind + '.png');
+  } catch (err) {
+    $('#saved').textContent = 'PNG export failed: ' + err.message;
+  } finally {
+    btn.disabled = false; btn.textContent = 'PNG';
+  }
+});
+
+// Print: one page, centered, with a margin; the browser's print window also offers Save as PDF
+$('#exPrint').addEventListener('click', () => {
+  const fr = document.createElement('iframe');
+  fr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
+  document.body.appendChild(fr);
+  const size = state.paper === 'a4' ? 'A4 portrait' : 'letter portrait';
+  const svg = buildSVG(exportKind).replace(' width="1040" height="1040"', '').replace('<rect x="-520" y="-520" width="1040" height="1040" fill="#ffffff"/>', '');
+  const doc = fr.contentDocument;
+  doc.open();
+  doc.write('<!DOCTYPE html><html><head><title>' + baseName() + '</title><style>@page { size: ' + size + '; margin: 0.6in; }' +
+    'html, body { margin: 0; height: 100%; } body { display: flex; align-items: center; justify-content: center; }' +
+    'svg { width: 100%; height: auto; max-height: 100%; display: block; -webkit-print-color-adjust: exact; print-color-adjust: exact; }</style></head><body>' + svg + '</body></html>');
+  doc.close();
+  const done = () => setTimeout(() => fr.remove(), 500);
+  fr.contentWindow.addEventListener('afterprint', done);
+  setTimeout(() => { try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (e) { done(); } }, 100);
+  setTimeout(() => { if (fr.isConnected) fr.remove(); }, 60000);
+});
+
+/* ---------- gallery (kept in this browser) ---------- */
+const GALLERY = 'mandala.gallery.v1';
+function readGallery() {
+  try { const g = JSON.parse(localStorage.getItem(GALLERY) || '[]'); return Array.isArray(g) ? g.filter(e => e && validDesign(e.design)) : []; }
+  catch (e) { return []; }
+}
+function writeGallery(g) {
+  try { localStorage.setItem(GALLERY, JSON.stringify(g)); return true; }
+  catch (e) { return false; }
+}
+async function thumbnail() {
+  const url = URL.createObjectURL(new Blob([buildSVG('colored')], { type: 'image/svg+xml' }));
+  try {
+    const img = new Image();
+    await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = url; });
+    const c = document.createElement('canvas'); c.width = c.height = 240;
+    c.getContext('2d').drawImage(img, 0, 0, 240, 240);
+    return c.toDataURL('image/jpeg', 0.82);
+  } finally { URL.revokeObjectURL(url); }
+}
+const STYLE_NAMES = () => Object.fromEntries([...$('#style').options].map(o => [o.value, o.textContent]));
+async function saveToGallery() {
+  const g = readGallery();
+  const thumb = await thumbnail();
+  let e = g.find(x => x.id === state.galleryId);
+  if (!e) {
+    e = { id: 'g' + Date.now().toString(36) + Math.floor(Math.random() * 1e4), name: STYLE_NAMES()[state.style] + ' ' + state.n + '-fold', created: Date.now() };
+    g.unshift(e);
+  }
+  Object.assign(e, { design: snapshotForSave(), thumb, saved: Date.now() });
+  if (!writeGallery(g)) { $('#saved').textContent = 'The gallery is full. Delete a few pieces, or use Save file.'; return; }
+  state.galleryId = e.id;
+  autosave();
+  $('#saved').textContent = 'Saved to gallery as “' + e.name + '”.';
+  drawGalleryButton();
+}
+function drawGalleryButton() { const k = readGallery().length; $('#galOpen').textContent = k ? 'Gallery (' + k + ')' : 'Gallery'; }
+function openGalleryEntry(e) {
+  const before = designSnapshot();
+  const same = loadDesign(e.design);
+  state.galleryId = e.id;
+  record({ type: 'design', before, after: designSnapshot(), time: 0 });
+  render();
+  $('#saved').textContent = 'Opened “' + e.name + '” from the gallery.' + (same ? '' : OLD_NOTE);
+  $('#gallery').close();
+}
+function drawGallery() {
+  const g = readGallery(), grid = $('#galGrid');
+  $('#galNote').textContent = g.length ? g.length + ' saved in this browser. Click a picture to open it.' : '';
+  if (!g.length) { grid.innerHTML = '<div class="gal-empty">Nothing here yet. Use “Save to gallery” to keep the mandala you are working on.</div>'; return; }
+  const fmtDate = t => new Date(t).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  grid.replaceChildren(...g.map(e => {
+    const card = document.createElement('div');
+    card.className = 'card' + (e.id === state.galleryId ? ' cur' : '');
+    const img = document.createElement('img'); img.src = e.thumb; img.alt = e.name; img.title = 'Open';
+    img.addEventListener('click', () => openGalleryEntry(e));
+    const name = document.createElement('input'); name.value = e.name; name.setAttribute('aria-label', 'Name');
+    name.addEventListener('change', () => { const all = readGallery(); const x = all.find(y => y.id === e.id); if (x) { x.name = name.value.trim() || x.name; writeGallery(all); } });
+    const meta = document.createElement('div'); meta.className = 'meta';
+    meta.textContent = 'Saved ' + fmtDate(e.saved) + (e.id === state.galleryId ? ' · open now' : '');
+    const row = document.createElement('div'); row.className = 'actions';
+    const open = document.createElement('button'); open.className = 'btn'; open.textContent = 'Open';
+    open.addEventListener('click', () => openGalleryEntry(e));
+    const copy = document.createElement('button'); copy.className = 'btn'; copy.textContent = 'Copy';
+    copy.title = 'Make a copy to try different colors';
+    copy.addEventListener('click', () => {
+      const all = readGallery(), i = all.findIndex(y => y.id === e.id);
+      all.splice(i + 1, 0, Object.assign({}, e, { id: 'g' + Date.now().toString(36) + Math.floor(Math.random() * 1e4), name: e.name + ' (copy)', saved: Date.now() }));
+      if (!writeGallery(all)) $('#galNote').textContent = 'The gallery is full.';
+      drawGallery(); drawGalleryButton();
+    });
+    const del = document.createElement('button'); del.className = 'btn del'; del.textContent = 'Delete';
+    del.addEventListener('click', () => {
+      if (!del.classList.contains('sure')) { del.classList.add('sure'); del.textContent = 'Sure?'; setTimeout(() => { del.classList.remove('sure'); del.textContent = 'Delete'; }, 3000); return; }
+      writeGallery(readGallery().filter(y => y.id !== e.id));
+      if (state.galleryId === e.id) { state.galleryId = null; autosave(); }
+      drawGallery(); drawGalleryButton();
+    });
+    row.append(open, copy, del);
+    card.append(img, name, meta, row);
+    return card;
+  }));
+}
+$('#galSave').addEventListener('click', saveToGallery);
+$('#galOpen').addEventListener('click', () => { drawGallery(); $('#gallery').showModal(); });
+$('#galClose').addEventListener('click', () => $('#gallery').close());
+$('#gallery').addEventListener('click', e => { if (e.target === $('#gallery')) $('#gallery').close(); });
+
+/* ---------- theme ---------- */
+let themePref = 'auto';     // auto follows the system setting
+const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
+function applyTheme() {
+  const dark = themePref === 'dark' || (themePref === 'auto' && darkQuery.matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  $('#theme').textContent = { auto: 'Auto', light: 'Light', dark: 'Dark' }[themePref];
+}
+darkQuery.addEventListener('change', applyTheme);
+$('#theme').addEventListener('click', () => {
+  themePref = { auto: 'light', light: 'dark', dark: 'auto' }[themePref];
+  applyTheme();
+  autosave();
+});
+
+// Allow ?style=mixed&n=12&c=5&seed=123 for reproducible links.
+// Restore the last session, unless the URL names a pattern.
+const qs = new URLSearchParams(location.search);
+try {
+  const saved = JSON.parse(localStorage.getItem(STORE) || 'null');
+  if (validDesign(saved) && !qs.has('seed') && !loadDesign(saved)) setTimeout(() => { $('#saved').textContent = 'Restored your last coloring.' + OLD_NOTE; }, 0);
+  if (saved && saved.prefs) {
+    const p = saved.prefs;
+    if (p.color === null || isPaint(p.color)) state.color = p.color;
+    if (typeof p.mirror === 'boolean') { state.mirror = p.mirror; $('#mirror').checked = p.mirror; }
+    if (LINE_SCALE[p.lineWeight]) state.lineWeight = p.lineWeight;
+    if (p.paper === 'letter' || p.paper === 'a4') state.paper = p.paper;
+    if (typeof p.galleryId === 'string') state.galleryId = p.galleryId;
+    if (p.finish === 'flat' || p.finish === 'shaded') state.finish = p.finish;
+    if (Number.isInteger(p.scheme) && SCHEMES[p.scheme]) { state.scheme = p.scheme; $('#scheme').value = p.scheme; }
+    if (typeof p.sym === 'boolean') { state.sym = p.sym; $('#sym').checked = p.sym; }
+    if (Array.isArray(p.recent)) state.recent = p.recent.filter(isPaint).slice(0, 8);
+    if (p.exportKind === 'line' || p.exportKind === 'colored') exportKind = p.exportKind;
+    if (['auto', 'light', 'dark'].includes(p.theme)) themePref = p.theme;
+  }
+} catch (e) { /* ignore a damaged save */ }
+if (qs.has('n')) state.n = +qs.get('n');
+if (qs.has('c')) state.complexity = +qs.get('c');
+if (qs.has('seed')) state.seed = +qs.get('seed');
+if (qs.has('style')) state.style = qs.get('style');
+if (qs.has('mix') && validMix(qs.get('mix').split(','))) state.mix = qs.get('mix').split(',');
+if (qs.has('seed')) state.galleryId = null;
+if (qs.has('motif')) CELTIC_FORCE = qs.get('motif');
+if (['auto', 'light', 'dark'].includes(qs.get('theme'))) themePref = qs.get('theme');
+applyTheme();
+drawPalette();
+drawExportKind();
+drawExportOpts();
+drawGalleryButton();
+render();
+</script>
+</body>
+</html>
