@@ -1,0 +1,79 @@
+<!DOCTYPE html><html><body><pre id="out">running</pre>
+<iframe id="f" src="../index.html?style=mixed&n=12&c=5&seed=7" width="1300" height="860"></iframe>
+<script>
+const log = [];
+const ok = (name, cond, extra = '') => log.push((cond ? 'PASS ' : 'FAIL ') + name + ' ' + extra);
+document.getElementById('f').onload = async () => {
+  try {
+    const w = document.getElementById('f').contentWindow, d = w.document;
+    const paths = () => [...d.querySelectorAll('#faces path')];
+    const filled = () => paths().filter(p => p.style.fill).length;
+    const fire = (el, type, extra = {}) => el.dispatchEvent(new w.PointerEvent(type, Object.assign({ bubbles: true, button: 0, buttons: 1 }, extra)));
+    const click = (el, extra) => { fire(el, 'pointerdown', extra); w.dispatchEvent(new w.PointerEvent('pointerup')); };
+    d.querySelector('#clear').click();
+    if (!d.querySelector('#sym').checked) d.querySelector('#sym').click();
+    // shaded finish
+    d.querySelector('#finish [data-finish="shaded"]').click();
+    d.querySelector('#palette button[data-color="#c4384a"]').click();
+    const t = paths().find(p => d.querySelectorAll('[data-cls="' + p.dataset.cls + '"]').length === 12);
+    click(t);
+    ok('shaded fill uses a gradient', t.style.fill.includes('url') && d.querySelector('#g-c4384a'), t.style.fill);
+    // metallic
+    d.querySelector('#metals button[data-color="m:gold"]').click();
+    const t2 = paths().find(p => !p.style.fill);
+    click(t2);
+    ok('gold fill', t2.style.fill.includes('m-gold'));
+    const svg = w.buildSVG('colored');
+    ok('export includes gradient defs', svg.includes('<radialGradient id="g-c4384a"') && svg.includes('<linearGradient id="m-gold"') && svg.includes('url(#m-gold)'));
+    // PNG render of gradients works
+    const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+    const img = new Image(); await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = url; });
+    ok('export svg renders as image', img.width > 0);
+    // flat again
+    d.querySelector('#finish [data-finish="flat"]').click();
+    d.querySelector('#palette button[data-color="#1aa39f"]').click();
+    ok('flat pick is plain hex', d.querySelector('#current').title === '#1aa39f', d.querySelector('#current').title);
+    // ring fill
+    d.querySelector('#undo').click(); d.querySelector('#undo').click();
+    ok('undo clears', filled() === 0, filled());
+    const before = filled();
+    const t3 = paths()[Math.floor(paths().length * 0.6)];
+    click(t3, { shiftKey: true });
+    const n1 = filled();
+    ok('shift-click fills a ring', n1 > 12, n1);
+    d.querySelector('#undo').click();
+    ok('ring fill is one undo step', filled() === 0);
+    // auto-color
+    d.querySelector('#scheme').value = '2'; d.querySelector('#scheme').dispatchEvent(new Event('change'));
+    ok('scheme swatches shown', d.querySelectorAll('#schemeColors button').length === 6);
+    d.querySelector('#autoColor').click();
+    ok('auto-color fills everything', filled() === paths().length, filled() + '/' + paths().length);
+    // neighbours differ mostly
+    d.querySelector('#undo').click();
+    ok('auto-color undo', filled() === 0);
+    // mirror
+    const mirror = d.querySelector('#mirror');
+    ok('mirror available on mixed', !mirror.disabled);
+    d.querySelector('#sym').click();             // symmetric off
+    if (!mirror.checked) mirror.click();
+    d.querySelector('#palette button[data-color="#9b1f33"]').click();
+    const asym = paths().find(p => { const id = +p.dataset.id; return w.eval('mirrorOf')[id] >= 0 && w.eval('mirrorOf')[id] !== id; });
+    click(asym);
+    ok('mirror fill colours 2', filled() === 2, filled());
+    mirror.click(); d.querySelector('#sym').click();
+    d.querySelector('#clear').click();
+    // celtic has no mirror
+    d.querySelector('#style').value = 'celtic'; d.querySelector('#style').dispatchEvent(new Event('change'));
+    ok('mirror disabled on celtic', d.querySelector('#mirror').disabled);
+    d.querySelector('#autoColor').click();
+    ok('auto-color celtic', filled() === paths().length);
+    // geometric ring fill
+    d.querySelector('#style').value = 'geometric'; d.querySelector('#style').dispatchEvent(new Event('change'));
+    ok('mirror available on geometric', !d.querySelector('#mirror').disabled);
+    const g = paths()[Math.floor(paths().length / 2)];
+    click(g, { shiftKey: true });
+    ok('ring fill on geometric', filled() > 1 && filled() < paths().length, filled() + '/' + paths().length);
+  } catch (e) { log.push('ERROR ' + e.message + ' ' + e.stack); }
+  document.getElementById('out').textContent = log.join('\n');
+};
+</script></body></html>

@@ -321,6 +321,9 @@
   <div class="gal-head">
     <strong>Gallery</strong>
     <span class="gal-note" id="galNote"></span>
+    <button class="btn" id="galBackup" style="width: auto" title="Save every piece in the gallery to one file">Back up</button>
+    <button class="btn" id="galRestore" style="width: auto" title="Bring pieces back from a backup file">Restore</button>
+    <input type="file" id="galIn" accept=".json,application/json" hidden>
     <button class="btn" id="galClose" style="width: auto">Close</button>
   </div>
   <div class="gal-grid" id="galGrid"></div>
@@ -1698,14 +1701,14 @@ function generateCeltic(n, complexity, seed, opts = {}) {
     // (m = n / s lobes, m and d coprime); s = 2, m = 3 gives two interlaced trefoils
     const gcd = (x, y) => y ? gcd(y, x % y) : x;
     const knot = (rIn, rOut) => {
-      if (n % 3 === 0) {
+      if (n % 3 === 0 && n <= 6) {     // with more loops the rosette crowds its middle
         // looped rosette: z = A e^(it) + B e^(-i(n-1)t), one strand with n interlaced loops
         const B = rOut * 0.6 / 1.6, A = rOut - B, a0 = ang(n, 0);
         strands.push(closedCurve(t => [A * Math.cos(t + a0) + B * Math.cos(-(n - 1) * t + a0), A * Math.sin(t + a0) + B * Math.sin(-(n - 1) * t + a0)], n * Math.ceil(TAU * rOut * 2.2 / 1.6 / n)));
         return;
       }
       let s = 0, d = 2;
-      for (let t = 1; t <= n / 3 && !s; t++) if (n % t === 0 && (n / t) % 2 === 1) s = t;
+      for (let t = 1; t <= n / 3 && !s; t++) if (n % t === 0 && (n / t) % 2 === 1 && (n / t >= 5 || n <= 6)) s = t;
       if (!s) { s = 1; d = 2; while (gcd(n, d) !== 1) d++; }
       const m = n / s, k = m / d;
       // the inner tips of r = R0 + R1 cos(k t) bend with radius rIn^2 / (R1 k^2 - rIn); keep that
@@ -2240,6 +2243,7 @@ const state = {
   lineWeight: 'normal',
   paper: 'letter',
   galleryId: null,         // gallery entry this work belongs to
+  frozen: null,            // shapes restored from a save made by an older version
   finish: 'flat',          // 'flat' or 'shaded' for palette picks
   scheme: 0,
   mix: DEFAULT_MIX.slice(),
@@ -2258,7 +2262,7 @@ const fmt = v => (Math.round(v * 100) / 100).toString();
 /* ---------- drawing ---------- */
 function render() {
   const t0 = performance.now();
-  current = generate(state.n, state.complexity, state.seed, state.style, state.mix);
+  current = state.frozen ? state.frozen.cur : generate(state.n, state.complexity, state.seed, state.style, state.mix);
   const { faces, strokes, circles } = current;
 
   byClass = new Map();
@@ -2725,10 +2729,10 @@ function record(entry) {
 }
 
 function designSnapshot() {
-  return { style: state.style, n: state.n, complexity: state.complexity, seed: state.seed, mix: state.mix.slice(), fills: new Map(state.fills) };
+  return { style: state.style, n: state.n, complexity: state.complexity, seed: state.seed, mix: state.mix.slice(), fills: new Map(state.fills), frozen: state.frozen };
 }
 function restoreDesign(s) {
-  Object.assign(state, { style: s.style, n: s.n, complexity: s.complexity, seed: s.seed, mix: s.mix.slice() });
+  Object.assign(state, { style: s.style, n: s.n, complexity: s.complexity, seed: s.seed, mix: s.mix.slice(), frozen: s.frozen || null });
   state.fills = new Map(s.fills);
   render();
 }
@@ -2739,6 +2743,7 @@ function changeDesign(mutate) {
   state.galleryId = null;      // a new pattern is a new piece of work
   const before = designSnapshot();
   mutate();
+  state.frozen = null;         // a changed pattern is drawn by today's generators
   state.fills = new Map();
   const last = history[history.length - 1];
   if (last && last.type === 'design' && performance.now() - last.time < 1200) {
@@ -2803,15 +2808,50 @@ $('#newPattern').addEventListener('click', () => changeDesign(() => { state.seed
 
 /* ---------- autosave, files and export ---------- */
 const STORE = 'mandala.v1';
-const GEN_VERSION = 10;   // bump when shapes change, so old colorings can be flagged
+const GEN_VERSION = 11;   // bump when shapes change, so old colorings can be flagged
 let saveTimer = null;
 function snapshotForSave() {
   return {
-    app: 'mandala', version: 1, gen: GEN_VERSION,
+    app: 'mandala', version: 1, gen: state.frozen ? state.frozen.gen : GEN_VERSION,
     style: state.style, n: state.n, complexity: state.complexity, seed: state.seed,
     ...(state.style === 'mix' ? { mix: state.mix.slice() } : {}),
     fills: [...state.fills],
+    ...(current ? { shapes: packedShapes() } : {}),
   };
+}
+
+/* ---------- shapes kept with every save ----------
+   A save carries its own shapes, so a coloring reopens exactly as it was made even after
+   the generators change. Points are kept to 1/20 unit and written as differences from
+   the previous point, which keeps the text short. */
+const PACK = 20;
+function packedShapes() {
+  if (state.frozen) return state.frozen.text;
+  if (current.packed) return current.packed;
+  const q = v => Math.round(v * PACK);
+  const out = ['m1', current.n, (current.bands || current.circles || []).map(r => q(r)).join(',')];
+  for (const f of current.faces) {
+    const rings = [f.pts, ...f.holes, ...f.extra].map(ring => {
+      let px = 0, py = 0;
+      return ring.map(([x, y]) => { const X = q(x), Y = q(y), t = (X - px) + ',' + (Y - py); px = X; py = Y; return t; }).join(' ');
+    });
+    out.push([f.cls, f.holes.length, q(f.area), q(f.cx), q(f.cy)].join(',') + ';' + rings.join(';'));
+  }
+  return (current.packed = out.join('\n'));
+}
+function unpackShapes(text) {
+  const lines = text.split('\n');
+  if (lines[0] !== 'm1') throw new Error('unknown shapes');
+  const n = +lines[1], bands = lines[2] ? lines[2].split(',').map(v => v / PACK) : [];
+  const faces = lines.slice(3).map((line, id) => {
+    const [head, ...rings] = line.split(';');
+    const [cls, nh, area, cx, cy] = head.split(',').map(Number);
+    const pts = rings.map(r => { let x = 0, y = 0; return r.split(' ').map(t => { const [dx, dy] = t.split(','); x += +dx; y += +dy; return [x / PACK, y / PACK]; }); });
+    if (!pts.length || pts.some(r => r.some(([a, b]) => !Number.isFinite(a) || !Number.isFinite(b)))) throw new Error('damaged shapes');
+    return { id, cls, pts: pts[0], holes: pts.slice(1, 1 + nh), extra: pts.slice(1 + nh), area: area / PACK, cx: cx / PACK, cy: cy / PACK };
+  });
+  if (![6, 8, 10, 12, 16].includes(n) || !faces.length) throw new Error('damaged shapes');
+  return { faces, bands, circles: bands, n, R: 500 };
 }
 function autosave() {
   clearTimeout(saveTimer);
@@ -2833,7 +2873,15 @@ function loadDesign(d) {
   Object.assign(state, { style: d.style, n: d.n, complexity: d.complexity, seed: d.seed });
   if (d.style === 'mix') state.mix = d.mix.slice();
   state.fills = new Map(d.fills.filter(([id, c]) => Number.isInteger(id) && isPaint(c)));
-  return d.gen === GEN_VERSION || !d.fills.length;
+  state.frozen = null;
+  if (d.gen === GEN_VERSION || !d.fills.length) return true;
+  if (typeof d.shapes === 'string') {
+    try {
+      state.frozen = { gen: d.gen, text: d.shapes, cur: unpackShapes(d.shapes) };
+      return true;
+    } catch (e) { state.frozen = null; }
+  }
+  return false;
 }
 const OLD_NOTE = ' It was made with an older version, so some colors may sit in different shapes.';
 
@@ -2943,15 +2991,48 @@ $('#exPrint').addEventListener('click', () => {
 });
 
 /* ---------- gallery (kept in this browser) ---------- */
+// Pieces live in the browser's database (IndexedDB), which has room for many saves with
+// their shapes. A gallery from an earlier version, kept in localStorage, is moved over once.
 const GALLERY = 'mandala.gallery.v1';
-function readGallery() {
-  try { const g = JSON.parse(localStorage.getItem(GALLERY) || '[]'); return Array.isArray(g) ? g.filter(e => e && validDesign(e.design)) : []; }
-  catch (e) { return []; }
+let galleryDB = null;
+function openGalleryDB() {
+  if (!galleryDB) galleryDB = new Promise((res, rej) => {
+    const r = indexedDB.open('mandala', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('kv');
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+  return galleryDB;
 }
-function writeGallery(g) {
-  try { localStorage.setItem(GALLERY, JSON.stringify(g)); return true; }
-  catch (e) { return false; }
+async function kv(mode, fn) {
+  const db = await openGalleryDB();
+  return new Promise((res, rej) => {
+    const tx = db.transaction('kv', mode), req = fn(tx.objectStore('kv'));
+    tx.oncomplete = () => res(req.result);
+    tx.onerror = tx.onabort = () => rej(tx.error);
+  });
 }
+const cleanGallery = g => Array.isArray(g) ? g.filter(e => e && typeof e.id === 'string' && validDesign(e.design)) : [];
+async function readGallery() {
+  let g;
+  try { g = await kv('readonly', st => st.get('gallery')); }
+  catch (e) { try { return cleanGallery(JSON.parse(localStorage.getItem(GALLERY) || '[]')); } catch (e2) { return []; } }
+  if (g === undefined) {
+    try {
+      const old = JSON.parse(localStorage.getItem(GALLERY) || '[]');
+      g = cleanGallery(old);
+      if (g.length && await writeGallery(g)) localStorage.removeItem(GALLERY);
+    } catch (e) { g = []; }
+  }
+  return cleanGallery(g);
+}
+async function writeGallery(g) {
+  try { await kv('readwrite', st => st.put(g, 'gallery')); return true; }
+  catch (e) {
+    try { localStorage.setItem(GALLERY, JSON.stringify(g)); return true; } catch (e2) { return false; }
+  }
+}
+const newGalleryId = () => 'g' + Date.now().toString(36) + Math.floor(Math.random() * 1e4);
 async function thumbnail() {
   const url = URL.createObjectURL(new Blob([buildSVG('colored')], { type: 'image/svg+xml' }));
   try {
@@ -2964,21 +3045,21 @@ async function thumbnail() {
 }
 const STYLE_NAMES = () => Object.fromEntries([...$('#style').options].map(o => [o.value, o.textContent]));
 async function saveToGallery() {
-  const g = readGallery();
+  const g = await readGallery();
   const thumb = await thumbnail();
   let e = g.find(x => x.id === state.galleryId);
   if (!e) {
-    e = { id: 'g' + Date.now().toString(36) + Math.floor(Math.random() * 1e4), name: STYLE_NAMES()[state.style] + ' ' + state.n + '-fold', created: Date.now() };
+    e = { id: newGalleryId(), name: STYLE_NAMES()[state.style] + ' ' + state.n + '-fold', created: Date.now() };
     g.unshift(e);
   }
   Object.assign(e, { design: snapshotForSave(), thumb, saved: Date.now() });
-  if (!writeGallery(g)) { $('#saved').textContent = 'The gallery is full. Delete a few pieces, or use Save file.'; return; }
+  if (!await writeGallery(g)) { $('#saved').textContent = 'The gallery is full. Delete a few pieces, or use Save file.'; return; }
   state.galleryId = e.id;
   autosave();
   $('#saved').textContent = 'Saved to gallery as “' + e.name + '”.';
   drawGalleryButton();
 }
-function drawGalleryButton() { const k = readGallery().length; $('#galOpen').textContent = k ? 'Gallery (' + k + ')' : 'Gallery'; }
+async function drawGalleryButton() { const k = (await readGallery()).length; $('#galOpen').textContent = k ? 'Gallery (' + k + ')' : 'Gallery'; }
 function openGalleryEntry(e) {
   const before = designSnapshot();
   const same = loadDesign(e.design);
@@ -2988,8 +3069,8 @@ function openGalleryEntry(e) {
   $('#saved').textContent = 'Opened “' + e.name + '” from the gallery.' + (same ? '' : OLD_NOTE);
   $('#gallery').close();
 }
-function drawGallery() {
-  const g = readGallery(), grid = $('#galGrid');
+async function drawGallery() {
+  const g = await readGallery(), grid = $('#galGrid');
   $('#galNote').textContent = g.length ? g.length + ' saved in this browser. Click a picture to open it.' : '';
   if (!g.length) { grid.innerHTML = '<div class="gal-empty">Nothing here yet. Use “Save to gallery” to keep the mandala you are working on.</div>'; return; }
   const fmtDate = t => new Date(t).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
@@ -2999,7 +3080,7 @@ function drawGallery() {
     const img = document.createElement('img'); img.src = e.thumb; img.alt = e.name; img.title = 'Open';
     img.addEventListener('click', () => openGalleryEntry(e));
     const name = document.createElement('input'); name.value = e.name; name.setAttribute('aria-label', 'Name');
-    name.addEventListener('change', () => { const all = readGallery(); const x = all.find(y => y.id === e.id); if (x) { x.name = name.value.trim() || x.name; writeGallery(all); } });
+    name.addEventListener('change', async () => { const all = await readGallery(); const x = all.find(y => y.id === e.id); if (x) { x.name = name.value.trim() || x.name; await writeGallery(all); } });
     const meta = document.createElement('div'); meta.className = 'meta';
     meta.textContent = 'Saved ' + fmtDate(e.saved) + (e.id === state.galleryId ? ' · open now' : '');
     const row = document.createElement('div'); row.className = 'actions';
@@ -3007,18 +3088,18 @@ function drawGallery() {
     open.addEventListener('click', () => openGalleryEntry(e));
     const copy = document.createElement('button'); copy.className = 'btn'; copy.textContent = 'Copy';
     copy.title = 'Make a copy to try different colors';
-    copy.addEventListener('click', () => {
-      const all = readGallery(), i = all.findIndex(y => y.id === e.id);
-      all.splice(i + 1, 0, Object.assign({}, e, { id: 'g' + Date.now().toString(36) + Math.floor(Math.random() * 1e4), name: e.name + ' (copy)', saved: Date.now() }));
-      if (!writeGallery(all)) $('#galNote').textContent = 'The gallery is full.';
-      drawGallery(); drawGalleryButton();
+    copy.addEventListener('click', async () => {
+      const all = await readGallery(), i = all.findIndex(y => y.id === e.id);
+      all.splice(i + 1, 0, Object.assign({}, e, { id: newGalleryId(), name: e.name + ' (copy)', saved: Date.now() }));
+      if (!await writeGallery(all)) $('#galNote').textContent = 'The gallery is full.';
+      await drawGallery(); drawGalleryButton();
     });
     const del = document.createElement('button'); del.className = 'btn del'; del.textContent = 'Delete';
-    del.addEventListener('click', () => {
+    del.addEventListener('click', async () => {
       if (!del.classList.contains('sure')) { del.classList.add('sure'); del.textContent = 'Sure?'; setTimeout(() => { del.classList.remove('sure'); del.textContent = 'Delete'; }, 3000); return; }
-      writeGallery(readGallery().filter(y => y.id !== e.id));
+      await writeGallery((await readGallery()).filter(y => y.id !== e.id));
       if (state.galleryId === e.id) { state.galleryId = null; autosave(); }
-      drawGallery(); drawGalleryButton();
+      await drawGallery(); drawGalleryButton();
     });
     row.append(open, copy, del);
     card.append(img, name, meta, row);
@@ -3026,7 +3107,38 @@ function drawGallery() {
   }));
 }
 $('#galSave').addEventListener('click', saveToGallery);
-$('#galOpen').addEventListener('click', () => { drawGallery(); $('#gallery').showModal(); });
+$('#galOpen').addEventListener('click', async () => { await drawGallery(); $('#gallery').showModal(); });
+// back up the whole gallery to a file, and bring a backup back in
+$('#galBackup').addEventListener('click', async () => {
+  const g = await readGallery();
+  if (!g.length) { $('#galNote').textContent = 'The gallery is empty, so there is nothing to back up yet.'; return; }
+  const day = new Date().toISOString().slice(0, 10);
+  download(new Blob([JSON.stringify({ app: 'mandala-gallery', version: 1, saved: Date.now(), pieces: g })], { type: 'application/json' }), 'mandala-gallery-' + day + '.json');
+  $('#galNote').textContent = 'Backed up ' + g.length + (g.length === 1 ? ' piece' : ' pieces') + ' to mandala-gallery-' + day + '.json.';
+});
+$('#galRestore').addEventListener('click', () => $('#galIn').click());
+$('#galIn').addEventListener('change', async e => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  try {
+    const d = JSON.parse(await file.text());
+    if (!d || d.app !== 'mandala-gallery') throw new Error(validDesign(d) ? 'that is a single mandala; use Open file for it' : 'not a mandala gallery backup');
+    const incoming = cleanGallery(d.pieces);
+    const all = await readGallery();
+    let added = 0, updated = 0;
+    for (const p of incoming) {
+      const k = all.findIndex(y => y.id === p.id);
+      if (k < 0) { all.push(p); added++; }
+      else if ((p.saved || 0) > (all[k].saved || 0)) { all[k] = p; updated++; }
+    }
+    if (!await writeGallery(all)) throw new Error('the gallery is full');
+    await drawGallery(); drawGalleryButton();
+    $('#galNote').textContent = 'Restored from ' + file.name + ': ' + added + ' added' + (updated ? ', ' + updated + ' updated' : '') + ', ' + (incoming.length - added - updated) + ' already here.';
+  } catch (err) {
+    $('#galNote').textContent = 'Could not restore that file (' + err.message + ').';
+  }
+});
 $('#galClose').addEventListener('click', () => $('#gallery').close());
 $('#gallery').addEventListener('click', e => { if (e.target === $('#gallery')) $('#gallery').close(); });
 

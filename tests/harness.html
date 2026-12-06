@@ -1,0 +1,55 @@
+<!DOCTYPE html><html><body><pre id="out">running</pre>
+<iframe id="f" src="../index.html?style=mixed&n=12&c=4&seed=1" width="1100" height="860"></iframe>
+<script>
+const log = [];
+const ok = (name, cond) => log.push((cond ? 'PASS ' : 'FAIL ') + name);
+document.getElementById('f').onload = () => {
+  try {
+    const w = document.getElementById('f').contentWindow, d = w.document;
+    const paths = d.querySelectorAll('#faces path');
+    const fire = (el, type, extra = {}) => el.dispatchEvent(new w.PointerEvent(type, Object.assign({ bubbles: true, button: 0, buttons: 1 }, extra)));
+    // pick a face that has twins
+    let target = [...paths].find(p => d.querySelectorAll('[data-cls="' + p.dataset.cls + '"]').length === 12);
+    const cls = target.dataset.cls;
+    d.querySelector('#palette button[data-color="#c4384a"]').click();
+    fire(target, 'pointerdown'); w.dispatchEvent(new w.PointerEvent('pointerup'));
+    const filled = [...d.querySelectorAll('#faces path')].filter(p => p.style.fill);
+    ok('symmetric fill colours 12 twins', filled.length === 12 && filled.every(p => p.dataset.cls === cls));
+    // undo / redo
+    d.querySelector('#undo').click();
+    ok('undo clears them', [...d.querySelectorAll('#faces path')].filter(p => p.style.fill).length === 0);
+    d.querySelector('#redo').click();
+    ok('redo restores them', [...d.querySelectorAll('#faces path')].filter(p => p.style.fill).length === 12);
+    // single fill
+    d.querySelector('#sym').click();
+    const other = [...paths].find(p => p.dataset.cls !== cls);
+    d.querySelector('#palette button[data-color="#1aa39f"]').click();
+    fire(other, 'pointerdown'); w.dispatchEvent(new w.PointerEvent('pointerup'));
+    ok('single fill colours one shape', [...d.querySelectorAll('#faces path')].filter(p => p.style.fill).length === 13);
+    // drag paint across 3 shapes = one undo step
+    const three = [...paths].filter(p => !p.style.fill).slice(5, 8);
+    fire(three[0], 'pointerdown'); fire(three[1], 'pointerover'); fire(three[2], 'pointerover'); w.dispatchEvent(new w.PointerEvent('pointerup'));
+    ok('drag paints 3', [...d.querySelectorAll('#faces path')].filter(p => p.style.fill).length === 16);
+    d.querySelector('#undo').click();
+    ok('one undo removes the drag', [...d.querySelectorAll('#faces path')].filter(p => p.style.fill).length === 13);
+    // eyedropper
+    fire(target, 'pointerdown', { altKey: true });
+    ok('alt-click picks colour', d.querySelector('#palette button.on')?.dataset.color === '#c4384a');
+    // eraser
+    d.querySelector('#eraser').click();
+    fire(other, 'pointerdown'); w.dispatchEvent(new w.PointerEvent('pointerup'));
+    ok('eraser clears', [...d.querySelectorAll('#faces path')].filter(p => p.style.fill).length === 12);
+    // new pattern then undo brings colouring back
+    d.querySelector('#newPattern').click();
+    ok('new pattern starts blank', [...d.querySelectorAll('#faces path')].filter(p => p.style.fill).length === 0);
+    d.querySelector('#undo').click();
+    ok('undo restores pattern and colours', [...d.querySelectorAll('#faces path')].filter(p => p.style.fill).length === 12);
+    // clear colours + undo
+    d.querySelector('#clear').click();
+    ok('clear colours', [...d.querySelectorAll('#faces path')].filter(p => p.style.fill).length === 0);
+    w.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'z', ctrlKey: true }));
+    ok('ctrl+z undoes clear', [...d.querySelectorAll('#faces path')].filter(p => p.style.fill).length === 12);
+  } catch (err) { log.push('ERROR ' + err.message + ' ' + err.stack); }
+  document.getElementById('out').textContent = log.join('\n');
+};
+</script></body></html>

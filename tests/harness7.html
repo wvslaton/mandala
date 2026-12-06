@@ -1,0 +1,38 @@
+<!DOCTYPE html><html><body><pre id="out">running</pre>
+<iframe id="f" src="../index.html?style=celtic&n=16&c=10&seed=2" width="1300" height="860"></iframe>
+<script>
+const log = [];
+const ok = (name, cond, extra = '') => log.push((cond ? 'PASS ' : 'FAIL ') + name + ' ' + extra);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const f = document.getElementById('f');
+let stage = 0;
+f.onload = async () => {
+  const w = f.contentWindow, d = w.document;
+  try {
+    if (stage === 0) {
+      const t0 = performance.now(); const sn = w.eval('snapshotForSave()'); const t1 = performance.now();
+      ok('packing a heavy design is quick', t1 - t0 < 150, Math.round(t1 - t0) + ' ms, ' + Math.round(sn.shapes.length / 1024) + ' KB');
+      const t2 = performance.now(); w.eval('unpackShapes')(sn.shapes); 
+      ok('unpacking is quick', performance.now() - t2 < 150, Math.round(performance.now() - t2) + ' ms');
+      // old-style gallery in localStorage moves to the database
+      await w.eval('kv')('readwrite', st => st.delete('gallery'));
+      const old = [{ id: 'gold1', name: 'Old piece', created: 1, saved: 1, thumb: '', design: Object.assign({}, sn, { shapes: undefined }) }];
+      w.localStorage.setItem('mandala.gallery.v1', JSON.stringify(old));
+      d.querySelector('#autoColor').click();
+      await sleep(600);
+      stage = 1; f.src = '../index.html';
+      return;
+    } else {
+      await sleep(300);
+      const g = await w.eval('readGallery()');
+      ok('old gallery moved to database', g.length === 1 && g[0].name === 'Old piece' && w.localStorage.getItem('mandala.gallery.v1') === null);
+      ok('gallery button counts it', d.querySelector('#galOpen').textContent === 'Gallery (1)', d.querySelector('#galOpen').textContent);
+      ok('heavy autosave restored with colors', [...d.querySelectorAll('#faces path')].filter(p => p.style.fill).length > 50 && d.querySelector('#info').textContent.includes('#2'));
+      const saved = JSON.parse(w.localStorage.getItem('mandala.v1'));
+      ok('autosave carries shapes', typeof saved.shapes === 'string' && saved.shapes.length > 1000);
+      await w.eval('writeGallery([])');
+    }
+  } catch (e) { log.push('ERROR ' + e.message + ' ' + e.stack); }
+  document.getElementById('out').textContent = log.join('\n');
+};
+</script></body></html>

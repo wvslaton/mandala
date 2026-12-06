@@ -1,0 +1,77 @@
+<!DOCTYPE html><html><body><pre id="out">running</pre>
+<iframe id="f" src="../index.html?style=mixed&n=12&c=4&seed=3" width="1400" height="700"></iframe>
+<script>
+const log = [];
+const ok = (name, cond, extra = '') => log.push((cond ? 'PASS ' : 'FAIL ') + name + ' ' + extra);
+document.getElementById('f').onload = () => {
+  try {
+    const w = document.getElementById('f').contentWindow, d = w.document;
+    const art = d.querySelector('#art');
+    const vb = () => art.getAttribute('viewBox').split(' ').map(Number);
+    const filled = () => [...d.querySelectorAll('#faces path')].filter(p => p.style.fill).length;
+    d.querySelector('#clear')?.click();
+    const base = filled();
+    const r = art.getBoundingClientRect();
+    const px = r.left + r.width * 0.7, py = r.top + r.height * 0.3;
+    const v0 = vb(); const under0 = d.elementFromPoint(px, py);
+    art.dispatchEvent(new w.WheelEvent('wheel', { deltaY: -300, clientX: px, clientY: py, bubbles: true, cancelable: true }));
+    const v = vb();
+    ok('fit view shows whole design', v0[2] >= 1040 && v0[3] >= 1040 && Math.min(v0[2], v0[3]) < 1200, v0.join(' '));
+    ok('wheel zooms in', v[3] < v0[3], v.join(' '));
+    const map = (vv) => [vv[0] + (px - r.left) / r.width * vv[2], vv[1] + (py - r.top) / r.height * vv[3]];
+    const m0 = map(v0), m1 = map(v);
+    ok('point under cursor stays put', Math.hypot(m0[0] - m1[0], m0[1] - m1[1]) < 0.5, m0.map(Math.round) + ' / ' + m1.map(Math.round) + (d.elementFromPoint(px, py) === under0 ? ' same face' : ' face changed'));
+    ok('zoom label', d.querySelector('#zoomLevel').textContent !== '100%', d.querySelector('#zoomLevel').textContent);
+    // click fill while zoomed
+    d.querySelector('#sym').checked && d.querySelector('#sym').click();
+    d.querySelector('#palette button[data-color="#c4384a"]').click();
+    const tgt = d.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    tgt.dispatchEvent(new w.PointerEvent('pointerdown', { bubbles: true, button: 0, buttons: 1, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }));
+    w.dispatchEvent(new w.PointerEvent('pointerup'));
+    ok('click fills while zoomed', filled() === base + 1 && tgt.style.fill);
+    // space + drag pans, no fill
+    w.dispatchEvent(new w.KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+    const before = vb(), t2 = d.elementFromPoint(r.left + 100, r.top + 100);
+    t2.dispatchEvent(new w.PointerEvent('pointerdown', { bubbles: true, button: 0, buttons: 1, pointerId: 5, clientX: r.left + 100, clientY: r.top + 100 }));
+    art.dispatchEvent(new w.PointerEvent('pointermove', { bubbles: true, buttons: 1, pointerId: 5, clientX: r.left + 160, clientY: r.top + 140 }));
+    art.dispatchEvent(new w.PointerEvent('pointerup', { bubbles: true, pointerId: 5 }));
+    w.dispatchEvent(new w.PointerEvent('pointerup'));
+    w.dispatchEvent(new w.KeyboardEvent('keyup', { key: ' ', bubbles: true }));
+    const after = vb();
+    ok('space-drag pans', after[0] < before[0] && after[1] < before[1], before.join(' ') + ' -> ' + after.join(' '));
+    ok('space-drag does not fill', filled() === base + 1);
+    // middle drag
+    const b2 = vb();
+    t2.dispatchEvent(new w.PointerEvent('pointerdown', { bubbles: true, button: 1, buttons: 4, pointerId: 6, clientX: 300, clientY: 300 }));
+    art.dispatchEvent(new w.PointerEvent('pointermove', { bubbles: true, buttons: 4, pointerId: 6, clientX: 260, clientY: 300 }));
+    art.dispatchEvent(new w.PointerEvent('pointerup', { bubbles: true, pointerId: 6 }));
+    ok('middle-drag pans', vb()[0] > b2[0] && filled() === base + 1);
+    // pinch: first finger fills, second finger cancels that fill
+    const t3 = [...d.querySelectorAll('#faces path')].find(p => !p.style.fill && p.getBoundingClientRect().width > 5 && p.getBoundingClientRect().left > r.left && p.getBoundingClientRect().right < r.right);
+    const z0 = vb()[2];
+    t3.dispatchEvent(new w.PointerEvent('pointerdown', { bubbles: true, button: 0, buttons: 1, pointerType: 'touch', pointerId: 11, clientX: 400, clientY: 400 }));
+    const mid = filled();
+    t3.dispatchEvent(new w.PointerEvent('pointerdown', { bubbles: true, button: 0, buttons: 1, pointerType: 'touch', pointerId: 12, clientX: 500, clientY: 400 }));
+    ok('second finger cancels the fill', mid === base + 2 && filled() === base + 1, mid + ' ' + filled());
+    art.dispatchEvent(new w.PointerEvent('pointermove', { bubbles: true, pointerType: 'touch', pointerId: 12, clientX: 600, clientY: 400 }));
+    ok('pinch zooms', vb()[2] < z0, z0 + ' -> ' + vb()[2]);
+    art.dispatchEvent(new w.PointerEvent('pointerup', { bubbles: true, pointerType: 'touch', pointerId: 11 }));
+    art.dispatchEvent(new w.PointerEvent('pointerup', { bubbles: true, pointerType: 'touch', pointerId: 12 }));
+    w.dispatchEvent(new w.PointerEvent('pointerup'));
+    ok('undo history unaffected by pinch', (() => { d.querySelector('#undo').click(); const x = filled(); d.querySelector('#redo').click(); return x === base; })());
+    // keys and limits
+    for (let i = 0; i < 20; i++) w.dispatchEvent(new w.KeyboardEvent('keydown', { key: '+', bubbles: true }));
+    ok('zoom capped at 1200%', d.querySelector('#zoomLevel').textContent === '1200%', d.querySelector('#zoomLevel').textContent);
+    w.dispatchEvent(new w.KeyboardEvent('keydown', { key: '0', bubbles: true }));
+    ok('0 resets', vb().join(' ') === v0.join(' '));
+    d.querySelector('#zoomIn').click(); d.querySelector('#zoomOut').click(); d.querySelector('#zoomOut').click();
+    ok('cannot zoom out past fit', vb().join(' ') === v0.join(' '), vb().join(' '));
+    d.querySelector('#zoomIn').click(); d.querySelector('#zoomIn').click();
+    ok('zoom buttons', vb()[3] < 600);
+    const rr = art.getBoundingClientRect(), main = d.querySelector('main').getBoundingClientRect();
+    ok('zoomed view fills the whole area', Math.abs(rr.width - main.width) < 2 && Math.abs(rr.height - main.height) < 2 && vb()[2] / vb()[3] > 1.2, rr.width + 'x' + rr.height + ' vb ' + vb().join(' '));
+    ok('export SVG keeps full view', w.buildSVG('colored').includes('viewBox="-520 -520 1040 1040"'));
+  } catch (e) { log.push('ERROR ' + e.message + ' ' + e.stack); }
+  document.getElementById('out').textContent = log.join('\n');
+};
+</script></body></html>

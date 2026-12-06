@@ -1,0 +1,105 @@
+<!DOCTYPE html><html><body><pre id="out">running</pre>
+<iframe id="f" src="../index.html?style=mixed&n=8&c=4&seed=11" width="1300" height="860"></iframe>
+<script>
+const log = [];
+const ok = (name, cond, extra = '') => log.push((cond ? 'PASS ' : 'FAIL ') + name + ' ' + extra);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+document.getElementById('f').onload = async () => {
+  try {
+    const w = document.getElementById('f').contentWindow, d = w.document;
+    w.localStorage.removeItem('mandala.gallery.v1');
+    const G = () => w.eval('readGallery()');
+    await w.eval('writeGallery([])');
+    d.querySelector('#clear').click();
+    // line weight
+    d.querySelector('#lineWeight [data-w="bold"]').click();
+    const bold = +d.querySelector('#lines').getAttribute('stroke-width');
+    d.querySelector('#lineWeight [data-w="thin"]').click();
+    const thin = +d.querySelector('#lines').getAttribute('stroke-width');
+    ok('line weight changes lines', bold > 3 && thin < 1.5, bold + ' ' + thin);
+    ok('export uses line weight', w.buildSVG('line').includes('stroke-width="' + thin + '"'));
+    d.querySelector('#lineWeight [data-w="normal"]').click();
+    // gallery save
+    d.querySelector('#autoColor').click();
+    const nFill = [...d.querySelectorAll('#faces path')].filter(p => p.style.fill).length;
+    d.querySelector('#galSave').click();
+    await sleep(800);
+    let g = await G();
+    ok('saved to gallery', g.length === 1 && g[0].thumb.startsWith('data:image/jpeg') && g[0].design.fills.length === nFill, g.length + ' thumb ' + (g[0] && g[0].thumb.length));
+    await sleep(100);
+    ok('gallery button count', d.querySelector('#galOpen').textContent === 'Gallery (1)');
+    // save again updates same entry
+    d.querySelector('#galSave').click(); await sleep(800);
+    g = (await G());
+    ok('second save updates, no duplicate', g.length === 1);
+    // new pattern -> new entry
+    d.querySelector('#newPattern').click();
+    d.querySelector('#autoColor').click();
+    d.querySelector('#galSave').click(); await sleep(800);
+    g = (await G());
+    ok('new pattern saves as new entry', g.length === 2);
+    // open gallery
+    d.querySelector('#galOpen').click(); await sleep(300);
+    ok('gallery dialog opens with 2 cards', d.querySelector('#gallery').open && d.querySelectorAll('#galGrid .card').length === 2);
+    // open the older one (second card)
+    d.querySelectorAll('#galGrid .card img')[1].click();
+    ok('opening loads that design', !d.querySelector('#gallery').open && d.querySelector('#info').textContent.includes('#11'), d.querySelector('#info').textContent);
+    ok('colors restored', [...d.querySelectorAll('#faces path')].filter(p => p.style.fill).length === nFill);
+    d.querySelector('#undo').click();
+    ok('opening is undoable', !d.querySelector('#info').textContent.includes('#11 '));
+    d.querySelector('#redo').click();
+    // copy and delete
+    d.querySelector('#galOpen').click(); await sleep(300);
+    d.querySelectorAll('#galGrid .card')[0].querySelectorAll('button')[1].click(); await sleep(300);
+    ok('copy adds entry', (await G()).length === 3);
+    const del = d.querySelectorAll('#galGrid .card')[0].querySelector('.del');
+    del.click(); await sleep(200);
+    ok('delete asks first', (await G()).length === 3 && del.textContent === 'Sure?');
+    del.click(); await sleep(300);
+    ok('delete removes', (await G()).length === 2);
+    // rename
+    const inp = d.querySelector('#galGrid .card input'); inp.value = 'My piece'; inp.dispatchEvent(new Event('change')); await sleep(300);
+    ok('rename', (await G())[0].name === 'My piece');
+    // backup and restore
+    let dl = null;
+    const origCreate = w.URL.createObjectURL;
+    w.URL.createObjectURL = b => { dl = b; return origCreate.call(w.URL, b); };
+    d.querySelector('#galBackup').click(); await sleep(300);
+    const backup = JSON.parse(await dl.text());
+    ok('backup has every piece with shapes', backup.app === 'mandala-gallery' && backup.pieces.length === 2 && backup.pieces.every(p => typeof p.design.shapes === 'string'), backup.pieces && backup.pieces.length);
+    await w.eval('writeGallery([])');
+    const fileIn = d.querySelector('#galIn'), dt = new w.DataTransfer();
+    dt.items.add(new w.File([JSON.stringify(backup)], 'b.json', { type: 'application/json' }));
+    fileIn.files = dt.files; fileIn.dispatchEvent(new Event('change')); await sleep(500);
+    ok('restore brings pieces back', (await G()).length === 2 && d.querySelectorAll('#galGrid .card').length === 2, d.querySelector('#galNote').textContent);
+    fileIn.files = dt.files; fileIn.dispatchEvent(new Event('change')); await sleep(500);
+    ok('restoring twice adds nothing', (await G()).length === 2, d.querySelector('#galNote').textContent);
+    w.URL.createObjectURL = origCreate;
+    d.querySelector('#galClose').click();
+    // saves made by an older version open with their own shapes
+    const snap = w.eval('snapshotForSave()');
+    const nFaces = w.eval('current.faces.length'), line0 = d.querySelector('#lines').getAttribute('d').length;
+    snap.gen = 1;
+    d.querySelector('#newPattern').click();
+    ok('older save with shapes opens exactly', w.eval('loadDesign')(snap) === true, '');
+    w.eval('render()');
+    ok('older save keeps its shapes and colors', w.eval('current.faces.length') === nFaces && [...d.querySelectorAll('#faces path')].filter(p => p.style.fill).length === snap.fills.length && Math.abs(d.querySelector('#lines').getAttribute('d').length - line0) / line0 < 0.2, w.eval('current.faces.length') + ' vs ' + nFaces);
+    const again = w.eval('snapshotForSave()');
+    ok('re-saving keeps old shapes', again.gen === 1 && again.shapes === snap.shapes);
+    d.querySelector('#newPattern').click();
+    ok('new pattern leaves the old shapes', w.eval('state.frozen') === null);
+    const legacy = Object.assign({}, snap); delete legacy.shapes;
+    ok('older save without shapes still flagged', w.eval('loadDesign')(legacy) === false);
+    w.eval('render()');
+    // print
+    let printed = null;
+    new w.MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.tagName === 'IFRAME') { n.contentWindow.print = () => { printed = n.contentDocument.documentElement.outerHTML; }; } }).observe(d.body, { childList: true });
+    d.querySelector('#paper [data-paper="a4"]').click();
+    d.querySelector('#exPrint').click();
+    await sleep(400);
+    ok('print page is A4 with the drawing', printed && printed.includes('size: A4 portrait') && printed.includes('<svg') && printed.includes('viewBox="-520 -520 1040 1040"'), printed ? printed.slice(0, 120) : 'none');
+    d.querySelector('#paper [data-paper="letter"]').click();
+  } catch (e) { log.push('ERROR ' + e.message + ' ' + e.stack); }
+  document.getElementById('out').textContent = log.join('\n');
+};
+</script></body></html>

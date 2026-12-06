@@ -1,0 +1,42 @@
+<!DOCTYPE html><html><body><pre id="out">running</pre>
+<iframe id="f" src="../index.html?style=mixed&n=8&c=4&seed=5" width="1300" height="860"></iframe>
+<script>
+const log = [];
+const ok = (name, cond, extra = '') => log.push((cond ? 'PASS ' : 'FAIL ') + name + ' ' + extra);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const f = document.getElementById('f');
+let stage = 0;
+f.onload = async () => {
+  const w = f.contentWindow, d = w.document;
+  try {
+    if (stage === 0) {
+      const st = d.querySelector('#style');
+      ok('mix box hidden normally', d.querySelector('#mixBox').hidden);
+      st.value = 'mix'; st.dispatchEvent(new Event('change'));
+      ok('mix box shown', !d.querySelector('#mixBox').hidden);
+      const mid = d.querySelector('#mixBox select[data-k="1"]');
+      const shapes0 = d.querySelector('#info').textContent;
+      mid.value = 'floral'; mid.dispatchEvent(new Event('change'));
+      ok('changing a ring style redraws', d.querySelector('#info').textContent !== shapes0);
+      d.querySelector('#undo').click();
+      ok('undo restores ring style', mid.value === 'geometric', mid.value);
+      d.querySelector('#redo').click();
+      d.querySelector('#autoColor').click();
+      const n = [...d.querySelectorAll('#faces path')].filter(p => p.style.fill).length;
+      ok('save file includes mix', JSON.stringify(w.eval('snapshotForSave()')).includes('"mix":["celtic","floral","deco"]'));
+      for (const ss of ['geometric','mixed','floral','amish','celtic','deco']) { const t = d.querySelector('#mixBox select[data-k="2"]'); t.value = ss; t.dispatchEvent(new Event('change')); }
+      for (const ss of ['rose','kamon','southwest','yantra']) { st.value = ss; st.dispatchEvent(new Event('change')); }
+      ok('new styles render', d.querySelector('#info').textContent.includes('shapes'));
+      st.value = 'mix'; st.dispatchEvent(new Event('change'));
+      for (const ss of ['rose','kamon','southwest','yantra','deco']) { const t = d.querySelector('#mixBox select[data-k="2"]'); t.value = ss; t.dispatchEvent(new Event('change')); }
+      ok('all styles usable in a ring', [...d.querySelectorAll('#faces path')].length > 50);
+      await sleep(600);
+      stage = 1; f.src = '../index.html';
+      return;
+    } else {
+      ok('mix restored after reload', d.querySelector('#style').value === 'mix' && d.querySelector('#mixBox select[data-k="2"]').value === 'deco', d.querySelector('#mixBox select[data-k="2"]').value);
+    }
+  } catch (e) { log.push('ERROR ' + e.message + ' ' + e.stack); }
+  document.getElementById('out').textContent = log.join('\n');
+};
+</script></body></html>

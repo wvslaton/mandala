@@ -1,0 +1,68 @@
+<!DOCTYPE html><html><body><pre id="out">running</pre>
+<iframe id="f" src="../index.html?style=amish&n=8&c=4&seed=9" width="1100" height="860"></iframe>
+<script>
+const log = [];
+const ok = (name, cond, extra='') => log.push((cond ? 'PASS ' : 'FAIL ') + name + ' ' + extra);
+const fr = document.getElementById('f');
+let phase = 0;
+fr.onload = async () => {
+  const w = fr.contentWindow, d = w.document;
+  const filled = () => [...d.querySelectorAll('#faces path')].filter(p => p.style.fill).length;
+  try {
+    if (phase === 0) {
+      phase = 1;
+      w.localStorage.clear();
+      const p = d.querySelector('#faces path');
+      d.querySelector('#palette button[data-color="#9b1f33"]').click();
+      p.dispatchEvent(new w.PointerEvent('pointerdown', { bubbles: true, button: 0, buttons: 1 }));
+      w.dispatchEvent(new w.PointerEvent('pointerup'));
+      const n0 = filled();
+      // capture downloads
+      const got = [];
+      w.HTMLAnchorElement.prototype.click = function () { got.push(this.download); fetch(this.href).then(r => r.blob()).then(b => got.push(b)); };
+      d.querySelector('#exportKind button[data-kind="colored"]').click();
+      d.querySelector('#exSvg').click();
+      await new Promise(r => setTimeout(r, 300));
+      const svgText = await got[1].text();
+      ok('coloured SVG has fill', svgText.includes('fill="#9b1f33"'), got[0]);
+      d.querySelector('#exportKind button[data-kind="line"]').click();
+      d.querySelector('#exSvg').click();
+      await new Promise(r => setTimeout(r, 300));
+      const lineText = await got[3].text();
+      ok('line-art SVG has no colour', !lineText.includes('#9b1f33'), got[2]);
+      d.querySelector('#exportKind button[data-kind="colored"]').click();
+      d.querySelector('#exPng').click();
+      await new Promise(r => setTimeout(r, 3000));
+      const png = got[5];
+      let dims = '';
+      if (png) { const bmp = await createImageBitmap(png); dims = bmp.width + 'x' + bmp.height; }
+      ok('PNG export 3000px', dims === '3000x3000', got[4] + ' ' + dims + ' ' + (png && png.size));
+      d.querySelector('#saveFile').click();
+      await new Promise(r => setTimeout(r, 300));
+      const json = JSON.parse(await got[7].text());
+      ok('save file content', json.style === 'amish' && json.fills.length === n0, got[6]);
+      window.savedJson = json; window.n0 = n0;
+      await new Promise(r => setTimeout(r, 400));   // let autosave run
+      fr.src = '../index.html';   // reload without params
+      return;
+    }
+    if (phase === 1) {
+      phase = 2;
+      ok('autosave restores after reload', d.querySelector('#style').value === 'amish' && filled() === window.n0, 'filled=' + filled());
+      // open file path: simulate by calling the same loader with a changed design
+      d.querySelector('#newPattern').click();
+      ok('new pattern blank', filled() === 0);
+      const file = new w.File([JSON.stringify(window.savedJson)], 'x.json', { type: 'application/json' });
+      const dt = new w.DataTransfer(); dt.items.add(file);
+      const inp = d.querySelector('#fileIn'); inp.files = dt.files; inp.dispatchEvent(new w.Event('change'));
+      await new Promise(r => setTimeout(r, 300));
+      ok('open file restores colouring', filled() === window.n0, d.querySelector('#saved').textContent);
+      const bad = new w.File(['{"hello":1}'], 'bad.json');
+      const dt2 = new w.DataTransfer(); dt2.items.add(bad); inp.files = dt2.files; inp.dispatchEvent(new w.Event('change'));
+      await new Promise(r => setTimeout(r, 300));
+      ok('bad file rejected', filled() === window.n0 && /Could not open/.test(d.querySelector('#saved').textContent));
+    }
+  } catch (err) { log.push('ERROR ' + err.message + ' ' + err.stack); }
+  document.getElementById('out').textContent = log.join('\n');
+};
+</script></body></html>
