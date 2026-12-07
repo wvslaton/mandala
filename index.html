@@ -1257,6 +1257,78 @@ function relaxBends(pts, rMin) {
   }
   return P;
 }
+// Strands that run side by side must keep a ribbon's width plus the gap between them, or
+// their outlines touch and leave notches. Points of nearly parallel strands (a real crossing
+// meets at a wider angle) that are too close are pushed apart, and each push is spread along
+// the strand so it bends smoothly out of the way.
+function separateStrands(S, minSep) {
+  const moved = new Set();
+  const cos35 = Math.cos(35 * Math.PI / 180), cell = minSep;
+  const tangent = (P, i) => {
+    const K = P.length, a = P[(i - 1 + K) % K], c = P[(i + 1) % K], dx = c[0] - a[0], dy = c[1] - a[1], l = Math.hypot(dx, dy) || 1;
+    return [dx / l, dy / l];
+  };
+  // arc position of each point, to tell apart two nearby stretches of the same strand
+  const arcs = S.map(P => { const a = [0]; for (let i = 1; i < P.length; i++) a.push(a[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); return a; });
+  const lens = S.map((P, k) => arcs[k][P.length - 1] + Math.hypot(P[0][0] - P[P.length - 1][0], P[0][1] - P[P.length - 1][1]));
+  for (let it = 0; it < 16; it++) {
+    const grid = new Map();
+    S.forEach((P, k) => P.forEach(([x, y], i) => {
+      const key = Math.floor(x / cell) * 65536 + Math.floor(y / cell);
+      if (!grid.has(key)) grid.set(key, []);
+      grid.get(key).push(k, i);
+    }));
+    const moves = S.map(P => P.map(() => [0, 0]));
+    let any = false;
+    S.forEach((P, k) => P.forEach(([x, y], i) => {
+      const gx = Math.floor(x / cell), gy = Math.floor(y / cell);
+      let t = null;
+      for (let ox = -1; ox <= 1; ox++) for (let oy = -1; oy <= 1; oy++) {
+        const list = grid.get((gx + ox) * 65536 + (gy + oy));
+        if (!list) continue;
+        for (let n = 0; n < list.length; n += 2) {
+          const k2 = list[n], j = list[n + 1];
+          if (k2 < k || (k2 === k && j <= i)) continue;
+          const q = S[k2][j], dx = x - q[0], dy = y - q[1], d = Math.hypot(dx, dy);
+          if (d >= minSep * 0.97 || d < 1e-9) continue;
+          if (k2 === k) { let ds = Math.abs(arcs[k][i] - arcs[k][j]); ds = Math.min(ds, lens[k] - ds); if (ds < minSep * 3) continue; }
+          t = t || tangent(P, i);
+          const u = tangent(S[k2], j);
+          if (Math.abs(t[0] * u[0] + t[1] * u[1]) < cos35) continue;     // a real crossing
+          // a shallow crossing nearby: the other strand passes from one side of this one to the other
+          const Q = S[k2], K2 = Q.length, r = Math.max(2, Math.round(minSep * 1.2 / (lens[k2] / K2)));
+          const qa = Q[(j - r + K2) % K2], qb = Q[(j + r) % K2];
+          const sa = (qa[0] - x) * t[1] - (qa[1] - y) * t[0], sb = (qb[0] - x) * t[1] - (qb[1] - y) * t[0];
+          if (sa * sb < 0) continue;
+          const push = (minSep * 1.03 - d) / 2;
+          moves[k][i][0] += dx / d * push; moves[k][i][1] += dy / d * push;
+          moves[k2][j][0] -= dx / d * push; moves[k2][j][1] -= dy / d * push;
+          any = true;
+        }
+      }
+    }));
+    if (!any) break;
+    // spread each push along its strand with a smooth bump, then apply part of it
+    S.forEach((P, k) => {
+      const K = P.length, M = moves[k], h = lens[k] / K, reach = Math.max(2, Math.round(minSep * 1.5 / h));
+      if (!M.some(m => m[0] || m[1])) return;
+      moved.add(k);
+      const out = P.map(() => [0, 0]);
+      for (let i = 0; i < K; i++) {
+        if (!M[i][0] && !M[i][1]) continue;
+        for (let d = -reach; d <= reach; d++) {
+          const wgt = 0.5 + 0.5 * Math.cos(Math.PI * d / (reach + 1)), j = (i + d + K) % K;
+          out[j][0] += M[i][0] * wgt; out[j][1] += M[i][1] * wgt;
+        }
+      }
+      for (let i = 0; i < K; i++) {
+        const m = Math.hypot(out[i][0], out[i][1]), cap = minSep * 0.25, f = m > cap ? cap / m : 1;
+        P[i] = [P[i][0] + out[i][0] * f * 0.6, P[i][1] + out[i][1] * f * 0.6];
+      }
+    });
+  }
+  return { S, moved };
+}
 function weave(strands, w, gap, n = 1) {
   // arc length along each strand
   const info = strands.map(pts => {
@@ -1398,6 +1470,11 @@ function weave(strands, w, gap, n = 1) {
         }
         return [p.s + (lo === null ? -d : lo), p.s + (hi === null ? d : hi)];
       });
+      // at a shallow crossing a fully parallel cut would leave a long sharp point: limit how far
+      // the two edges' cuts may differ, by cutting the shorter edge back further (never less)
+      const slant = w * 0.7;
+      ends[0][0] = Math.min(ends[0][0], ends[1][0] + slant); ends[1][0] = Math.min(ends[1][0], ends[0][0] + slant);
+      ends[0][1] = Math.max(ends[0][1], ends[1][1] - slant); ends[1][1] = Math.max(ends[1][1], ends[0][1] - slant);
       cuts.push({ L: ends[0], R: ends[1], c: [Math.min(ends[0][0], ends[1][0]), Math.max(ends[0][1], ends[1][1])] });
     }
     const at = (arr, s) => {
@@ -1424,6 +1501,12 @@ function weave(strands, w, gap, n = 1) {
     if (merged.length > 1 && merged[merged.length - 1].c[1] - st.len >= merged[0].c[0]) {
       const last = merged.pop();
       join(merged[0], shift(last, -st.len));
+    }
+    // merged cuts can take each edge's end from a different crossing: keep the ends square enough
+    const slantM = w * 0.7;
+    for (const m of merged) {
+      m.L[0] = Math.min(m.L[0], m.R[0] + slantM); m.R[0] = Math.min(m.R[0], m.L[0] + slantM);
+      m.L[1] = Math.max(m.L[1], m.R[1] - slantM); m.R[1] = Math.max(m.R[1], m.L[1] - slantM);
     }
     for (let i = 0; i < merged.length; i++) {
       const wrap = i + 1 === merged.length ? st.len : 0, nx = merged[(i + 1) % merged.length];
@@ -1740,6 +1823,28 @@ function generateCeltic(n, complexity, seed, opts = {}) {
       });
       if (walls.some(v => !(v.dK > 1e-6))) return null;
       const K1 = walls[0].K, K2 = walls[walls.length - 1].K;
+      // the original path through the bounce points: a fitted curve may round it off but must
+      // stay in its lane, or it would run into the neighbouring turn
+      const lane = [];
+      for (const [p, f] of run) lane.push(...pieceCurve(p, f));
+      const laneTol = w * 0.55, cellL = laneTol, laneGrid = new Map();
+      for (let i = 1; i < lane.length; i++) {
+        const a = lane[i - 1], b = lane[i];
+        for (let gx = Math.floor(Math.min(a[0], b[0]) / cellL) - 1; gx <= Math.floor(Math.max(a[0], b[0]) / cellL) + 1; gx++)
+          for (let gy = Math.floor(Math.min(a[1], b[1]) / cellL) - 1; gy <= Math.floor(Math.max(a[1], b[1]) / cellL) + 1; gy++) {
+            const k = gx + ',' + gy;
+            if (!laneGrid.has(k)) laneGrid.set(k, []);
+            laneGrid.get(k).push(i);
+          }
+      }
+      const inLane = ([x, y]) => {
+        for (const i of laneGrid.get(Math.floor(x / cellL) + ',' + Math.floor(y / cellL)) || []) {
+          const a = lane[i - 1], b = lane[i], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy;
+          const t = L2 > 0 ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / L2)) : 0;
+          if (Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy) <= laneTol) return true;
+        }
+        return false;
+      };
       const dA = Math.hypot(K1[0] - A.pt[0], K1[1] - A.pt[1]), dB = Math.hypot(K2[0] - B.pt[0], K2[1] - B.pt[1]);
       const curve = (fa, fb, steps) => cubic(A.pt, [A.pt[0] + A.t[0] * dA * fa, A.pt[1] + A.t[1] * dA * fa], [B.pt[0] + B.t[0] * dB * fb, B.pt[1] + B.t[1] * dB * fb], B.pt, steps);
       // a candidate must keep its clearance from every break it bounces off, and still come
@@ -1757,7 +1862,7 @@ function generateCeltic(n, complexity, seed, opts = {}) {
             if (turn > 1e-9) rMin = Math.min(rMin, (Math.hypot(ux, uy) + Math.hypot(vx, vy)) / 2 / turn);
           }
         }
-        const ok = walls.every((v, k) => near[k] >= v.dK * 0.97 && near[k] <= v.dK + w * 0.9);
+        const ok = walls.every((v, k) => near[k] >= v.dK * 0.97 && near[k] <= v.dK + w * 0.9) && P.every(inLane);
         return ok ? rMin : -1;
       };
       // the same turn repeats in every symmetry sector, turned; work each one out once
@@ -1863,7 +1968,9 @@ function generateCeltic(n, complexity, seed, opts = {}) {
     }
   }
 
-  const strokes = weave(strands.map(st => relaxBends(st, w * 0.75)), w, gap, n).concat(strokesExtra);
+  const sep = separateStrands(strands.map(st => relaxBends(st, w * 0.75).map(p => p.slice())), w + gap * 1.2);
+  const laid = sep.S.map((st, k) => sep.moved.has(k) ? relaxBends(st, w * 0.75) : st);
+  const strokes = weave(laid, w, gap, n).concat(strokesExtra);
   const N = n * Math.ceil(512 / n);
   const segs = [];
   for (const st of strokes) for (let i = 1; i < st.length; i++) segs.push([st[i - 1][0], st[i - 1][1], st[i][0], st[i][1]]);
@@ -2928,7 +3035,7 @@ $('#newPattern').addEventListener('click', () => changeDesign(() => { state.seed
 
 /* ---------- autosave, files and export ---------- */
 const STORE = 'mandala.v1';
-const GEN_VERSION = 13;   // bump when shapes change, so old colorings can be flagged
+const GEN_VERSION = 14;   // bump when shapes change, so old colorings can be flagged
 let saveTimer = null;
 function snapshotForSave() {
   return {
